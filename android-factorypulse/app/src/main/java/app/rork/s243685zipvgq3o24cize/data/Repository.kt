@@ -76,6 +76,22 @@ private fun lotPayload(l: Lot): JsonObject = buildJsonObject {
     put("client_id", l.clientId)
 }
 
+private fun itemPayload(i: ProductionItem): JsonObject = buildJsonObject {
+    put("id", i.id)
+    put("factory_id", i.factoryId)
+    put("entry_id", i.entryId)
+    put("size_length", i.sizeLength)
+    put("size_width", i.sizeWidth)
+    put("thickness_mm", i.thicknessMm)
+    put("pcs", i.pcs)
+    put("glue_line", i.glueLine)
+    put("na_value", i.naValue)
+    put("product_name", i.productName)
+    put("created_by", i.createdBy)
+    put("is_demo", i.isDemo)
+    put("client_id", i.clientId)
+}
+
 class Repository(private val store: LocalStore, private val api: SupabaseApi) {
 
     var data: LocalData = store.load()
@@ -100,9 +116,12 @@ class Repository(private val store: LocalStore, private val api: SupabaseApi) {
             departments = emptyList(),
             entries = emptyList(),
             lots = emptyList(),
+            items = emptyList(),
             pending = emptyList(),
             pendingLots = emptyList(),
             pendingLotDeletes = emptyList(),
+            pendingItems = emptyList(),
+            pendingItemDeletes = emptyList(),
             pendingEntryDeletes = emptyList(),
             pendingProfileDeletes = emptyList(),
             team = emptyList(),
@@ -238,6 +257,8 @@ class Repository(private val store: LocalStore, private val api: SupabaseApi) {
             syncPendingEntries(token)
             syncLotDeletes(token)
             syncPendingLots(token)
+            syncItemDeletes(token)
+            syncPendingItems(token)
             syncEntryDeletes(token)
             syncProfileDeletes(token)
 
@@ -271,6 +292,13 @@ class Repository(private val store: LocalStore, private val api: SupabaseApi) {
                     token
                 ).map { repoJson.decodeFromJsonElement(Lot.serializer(), it.jsonObject) }
             }
+            val itemsD = async {
+                api.select(
+                    "production_items",
+                    "select=*&order=created_at.asc&limit=5000&factory_id=eq.${profile.factoryId}",
+                    token
+                ).map { repoJson.decodeFromJsonElement(ProductionItem.serializer(), it.jsonObject) }
+            }
             val teamD = async {
                 if (profile.isManager) api.select(
                     "profiles",
@@ -283,6 +311,7 @@ class Repository(private val store: LocalStore, private val api: SupabaseApi) {
             val serverDepts = deptsD.await()
             val serverEntries = entriesD.await()
             val serverLots = lotsD.await()
+            val serverItems = itemsD.await()
             val serverTeam = teamD.await()
 
             set(
@@ -293,6 +322,7 @@ class Repository(private val store: LocalStore, private val api: SupabaseApi) {
                     departments = mergeDepartments(serverDepts, data.departments),
                     entries = mergeEntries(serverEntries, data.entries),
                     lots = mergeLots(serverLots, data.lots),
+                    items = mergeItems(serverItems, data.items),
                 )
             )
 
@@ -320,6 +350,55 @@ class Repository(private val store: LocalStore, private val api: SupabaseApi) {
         val serverClientIds = server.map { it.clientId }.toSet()
         val localOnly = local.filter { it.clientId !in serverClientIds && it.clientId !in data.pendingLotDeletes }
         return (localOnly + server).sortedWith(compareBy<Lot> { it.createdAt ?: "9999" }.thenBy { it.clientId })
+    }
+
+    private fun mergeItems(server: List<ProductionItem>, local: List<ProductionItem>): List<ProductionItem> {
+        val serverClientIds = server.map { it.clientId }.toSet()
+        val localOnly = local.filter { it.clientId !in serverClientIds && it.clientId !in data.pendingItemDeletes }
+        return (localOnly + server).sortedWith(compareBy<ProductionItem> { it.createdAt ?: "9999" }.thenBy { it.clientId })
+    }
+
+    private suspend fun syncPendingItems(token: String) {
+        val queue = data.pendingItems
+        if (queue.isEmpty()) return
+        val remaining = mutableListOf<ProductionItem>()
+        for (item in queue) {
+            try {
+                val enriched = item.copy(
+                    factoryId = item.factoryId ?: data.profile?.factoryId,
+                    createdBy = item.createdBy ?: data.session?.userId,
+                )
+                api.insert("production_items", JsonArray(listOf(itemPayload(enriched))), token)
+            } catch (e: ApiError) {
+                val msg = e.message ?: ""
+                if (msg.contains("duplicate", ignoreCase = true) || msg.contains("client_id", ignoreCase = true)) {
+                    // Already synced from another device/session — drop it.
+                } else {
+                    remaining.add(item)
+                }
+            } catch (_: Exception) {
+                remaining.add(item)
+            }
+        }
+        if (remaining.size != queue.size) {
+            set(data.copy(pendingItems = remaining))
+        }
+    }
+
+    private suspend fun syncItemDeletes(token: String) {
+        val ids = data.pendingItemDeletes
+        if (ids.isEmpty()) return
+        val remaining = mutableListOf<String>()
+        for (cid in ids) {
+            try {
+                api.deleteRows("production_items", "client_id", cid, token)
+            } catch (_: Exception) {
+                remaining.add(cid)
+            }
+        }
+        if (remaining.size != ids.size) {
+            set(data.copy(pendingItemDeletes = remaining))
+        }
     }
 
     private suspend fun syncPendingEntries(token: String) {
@@ -598,6 +677,93 @@ class Repository(private val store: LocalStore, private val api: SupabaseApi) {
         return true
     }
 
+    // ---- End-of-day production items (Hot Press) ----
+
+    private suspend fun applyItemUpdate(item: ProductionItem) {
+        val queue = data.pendingItems.filter { it.clientId != item.clientId } + item
+        set(
+            data.copy(
+                items = data.items.map { if (it.clientId == item.clientId) item else it },
+                pendingItems = queue,
+            )
+        )
+        try {
+            withAuth { syncPendingItems(it) }
+        } catch (_: Exception) {
+            // Offline: stays queued and syncs later.
+        }
+    }
+
+    suspend fun addItem(
+        entryClientId: String,
+        sizeLength: Double?,
+        sizeWidth: Double?,
+        thicknessMm: Int?,
+        pcs: Int,
+        glueLine: String?,
+        naValue: String?,
+        productName: String?,
+    ): Boolean {
+        val entry = data.entries.firstOrNull { it.clientId == entryClientId } ?: return false
+        val entryId = entry.id ?: return false
+        val item = ProductionItem(
+            id = newId(),
+            factoryId = entry.factoryId ?: data.profile?.factoryId,
+            entryId = entryId,
+            sizeLength = sizeLength,
+            sizeWidth = sizeWidth,
+            thicknessMm = thicknessMm,
+            pcs = pcs.coerceAtLeast(0),
+            glueLine = glueLine?.trim()?.takeIf { it.isNotEmpty() },
+            naValue = naValue?.trim()?.takeIf { it.isNotEmpty() },
+            productName = productName?.trim()?.takeIf { it.isNotEmpty() },
+            createdBy = data.session?.userId,
+            clientId = newId(),
+        )
+        set(data.copy(items = data.items + item))
+        applyItemUpdate(item)
+        return true
+    }
+
+    suspend fun updateItem(
+        itemClientId: String,
+        sizeLength: Double?,
+        sizeWidth: Double?,
+        thicknessMm: Int?,
+        pcs: Int,
+        glueLine: String?,
+        naValue: String?,
+        productName: String?,
+    ): Boolean {
+        val item = data.items.firstOrNull { it.clientId == itemClientId } ?: return false
+        val updated = item.copy(
+            sizeLength = sizeLength,
+            sizeWidth = sizeWidth,
+            thicknessMm = thicknessMm,
+            pcs = pcs.coerceAtLeast(0),
+            glueLine = glueLine?.trim()?.takeIf { it.isNotEmpty() },
+            naValue = naValue?.trim()?.takeIf { it.isNotEmpty() },
+            productName = productName?.trim()?.takeIf { it.isNotEmpty() },
+        )
+        applyItemUpdate(updated)
+        return true
+    }
+
+    suspend fun deleteItem(itemClientId: String) {
+        val item = data.items.firstOrNull { it.clientId == itemClientId } ?: return
+        set(
+            data.copy(
+                items = data.items.filter { it.clientId != itemClientId },
+                pendingItems = data.pendingItems.filter { it.clientId != itemClientId },
+                pendingItemDeletes = data.pendingItemDeletes + itemClientId,
+            )
+        )
+        try {
+            withAuth { syncItemDeletes(it) }
+        } catch (_: Exception) {
+        }
+    }
+
     suspend fun deleteLot(lotClientId: String) {
         val lot = data.lots.firstOrNull { it.clientId == lotClientId } ?: return
         set(
@@ -623,6 +789,8 @@ class Repository(private val store: LocalStore, private val api: SupabaseApi) {
                 pending = data.pending.filter { it.clientId != entryClientId },
                 lots = data.lots.filter { it.entryId != entry.id },
                 pendingLots = data.pendingLots.filter { it.entryId != entry.id },
+                items = data.items.filter { it.entryId != entry.id },
+                pendingItems = data.pendingItems.filter { it.entryId != entry.id },
                 pendingEntryDeletes = data.pendingEntryDeletes + entryClientId,
             )
         )
@@ -764,6 +932,7 @@ class Repository(private val store: LocalStore, private val api: SupabaseApi) {
         try {
             withAuth { token ->
                 api.deleteRows("lots", "is_demo", "true", token)
+                api.deleteRows("production_items", "is_demo", "true", token)
                 api.deleteRows("production_entries", "is_demo", "true", token)
                 api.deleteRows("departments", "is_demo", "true", token)
             }
@@ -774,6 +943,7 @@ class Repository(private val store: LocalStore, private val api: SupabaseApi) {
                 entries = data.entries.filter { !it.isDemo },
                 lots = data.lots.filter { !it.isDemo },
                 pendingLots = data.pendingLots.filter { !it.isDemo },
+                items = data.items.filter { !it.isDemo },
                 departments = data.departments.filter { !it.isDemo },
                 demoSeeded = true,
             )

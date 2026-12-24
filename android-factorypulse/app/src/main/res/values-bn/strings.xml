@@ -189,4 +189,12 @@
     <string name="supervisor_hint">সুপারভাইজার এই ইমেল ও অস্থায়ী পাসওয়ার্ড দিয়ে সাইন ইন করবেন, তারপর নিজের পাসওয়ার্ড বদলে নেবেন। দুটোই ব্যক্তিগতভাবে দিন।</string>
     <string name="supervisor_created">সুপারভাইজার অ্যাকাউন্ট তৈরি হয়েছে</string>
     <string name="err_supervisor_fields">নাম, বৈধ ইমেল এবং কমপক্ষে 6 অক্ষরের পাসওয়ার্ড দিন।</string>
+    <string name="production_items">দিনের শেষের প্রোডাকশন এন্ট্রি</string>
+    <string name="production_items_hint">দিনের শেষে হট প্রেস সুপারভাইজার, মালিক বা অ্যাডমিন পূরণ করবেন।</string>
+    <string name="add_production_item">আইটেম যোগ করুন</string>
+    <string name="edit_production_item">আইটেম সম্পাদনা করুন</string>
+    <string name="no_items">এখনও কোনো আইটেম নেই। দিনের প্রোডাকশন সারি এখানে যোগ করুন।</string>
+    <string name="item_deleted">আইটেম মুছে ফেলা হয়েছে</string>
+    <string name="sl_no">ক্র. সং.</string>
+    <string name="err_pcs">পিসের সঠিক সংখ্যা দিন</string>
 </resources>

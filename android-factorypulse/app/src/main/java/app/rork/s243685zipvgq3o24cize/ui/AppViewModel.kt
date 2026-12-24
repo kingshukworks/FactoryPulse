@@ -13,6 +13,7 @@ import app.rork.s243685zipvgq3o24cize.data.LocalStore
 import app.rork.s243685zipvgq3o24cize.data.Lot
 import app.rork.s243685zipvgq3o24cize.data.Profile
 import app.rork.s243685zipvgq3o24cize.data.ProductionEntry
+import app.rork.s243685zipvgq3o24cize.data.ProductionItem
 import app.rork.s243685zipvgq3o24cize.data.Repository
 import app.rork.s243685zipvgq3o24cize.data.Session
 import app.rork.s243685zipvgq3o24cize.data.SupabaseApi
@@ -34,9 +35,11 @@ data class UiState(
     val departments: List<Department> = emptyList(),
     val entries: List<ProductionEntry> = emptyList(),
     val lots: List<Lot> = emptyList(),
+    val items: List<ProductionItem> = emptyList(),
     val team: List<Profile> = emptyList(),
     val pendingIds: Set<String> = emptySet(),
     val pendingLotIds: Set<String> = emptySet(),
+    val pendingItemIds: Set<String> = emptySet(),
     val language: String = "en",
 ) {
     val hasDemoData: Boolean get() = entries.any { it.isDemo } || departments.any { it.isDemo }
@@ -68,6 +71,11 @@ data class UiState(
     fun lotsFor(entry: ProductionEntry): List<Lot> =
         lots.filter { it.entryId == entry.id }
             .sortedWith(compareBy<Lot> { it.createdAt ?: "9999" }.thenBy { it.clientId })
+
+    /** End-of-day production sheet rows for an entry, in Sl. no order. */
+    fun itemsFor(entry: ProductionEntry): List<ProductionItem> =
+        items.filter { it.entryId == entry.id }
+            .sortedWith(compareBy<ProductionItem> { it.createdAt ?: "9999" }.thenBy { it.clientId })
 
     /** Departments this user may log entries for (supervisors can be bound to one). */
     val allowedDepartments: List<Department>
@@ -122,9 +130,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 departments = d.departments,
                 entries = d.entries,
                 lots = d.lots,
+                items = d.items,
                 team = d.team,
                 pendingIds = d.pending.map { p -> p.clientId }.toSet(),
                 pendingLotIds = d.pendingLots.map { l -> l.clientId }.toSet(),
+                pendingItemIds = d.pendingItems.map { i -> i.clientId }.toSet(),
                 language = d.language,
             )
         }
@@ -323,6 +333,57 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         publish()
     }
 
+    /** End-of-day production sheet row (Hot Press). */
+    fun addItem(
+        entryClientId: String,
+        sizeLength: Double?,
+        sizeWidth: Double?,
+        thicknessMm: Int?,
+        pcs: Int,
+        glueLine: String?,
+        naValue: String?,
+        productName: String?,
+        onResult: (String?) -> Unit,
+    ) = viewModelScope.launch {
+        try {
+            repo.addItem(entryClientId, sizeLength, sizeWidth, thicknessMm, pcs, glueLine, naValue, productName)
+        } catch (e: Exception) {
+            onResult(e.message ?: "Error")
+            return@launch
+        }
+        publish()
+        onResult(null)
+    }
+
+    fun updateItem(
+        itemClientId: String,
+        sizeLength: Double?,
+        sizeWidth: Double?,
+        thicknessMm: Int?,
+        pcs: Int,
+        glueLine: String?,
+        naValue: String?,
+        productName: String?,
+        onResult: (String?) -> Unit,
+    ) = viewModelScope.launch {
+        try {
+            repo.updateItem(itemClientId, sizeLength, sizeWidth, thicknessMm, pcs, glueLine, naValue, productName)
+        } catch (e: Exception) {
+            onResult(e.message ?: "Error")
+            return@launch
+        }
+        publish()
+        onResult(null)
+    }
+
+    fun deleteItem(itemClientId: String) = viewModelScope.launch {
+        try {
+            repo.deleteItem(itemClientId)
+        } catch (_: Exception) {
+        }
+        publish()
+    }
+
     fun removeTeamMember(profileId: String, onResult: (String?) -> Unit) = viewModelScope.launch {
         try {
             repo.removeTeamMember(profileId)
@@ -431,7 +492,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val sorted = entries.sortedWith(
             compareByDescending<ProductionEntry> { it.entryDate }.thenByDescending { it.createdAt ?: "" }
         )
-        return CsvExporter.buildCsv(sorted, names, lotCounts, repo.data.lots)
+        return CsvExporter.buildCsv(sorted, names, lotCounts, repo.data.lots, repo.data.items)
     }
 
     fun writeCsvTo(uri: Uri, entries: List<ProductionEntry>): Boolean = try {
@@ -496,22 +557,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             blocks.add(PdfExporter.Block.Heading("HOT PRESS PRODUCTION - $dept / ${e.entryDate}"))
             blocks.add(
                 PdfExporter.Block.Table(
-                    headers = listOf("Lot No", "Size", "Thickness", "Pcs", "Sqft", "Glue Line", "N.A", "Product Name"),
-                    widths = floatArrayOf(70f, 75f, 62f, 42f, 62f, 68f, 50f, 94f),
-                    rows = repo.data.lots.filter { it.entryId == e.id }
-                        .sortedWith(compareBy<Lot> { it.createdAt ?: "9999" }.thenBy { it.clientId })
-                        .map { l ->
-                            listOf(
-                                l.lotNumber,
-                                if (l.sizeLength != null && l.sizeWidth != null) "${fmtD(l.sizeLength)} x ${fmtD(l.sizeWidth)} ft" else "",
-                                l.thicknessMm?.let { "$it mm" } ?: "",
-                                l.totalQty.toString(),
-                                l.sqft?.let { fmtD(it) } ?: "",
-                                l.glueLine ?: "",
-                                l.naValue ?: "",
-                                l.productName ?: "",
-                            )
-                        },
+                    headers = listOf("Sl. No", "Size", "Thickness", "Pcs", "Sqft", "Glue Line", "N.A", "Product Name"),
+                    widths = floatArrayOf(50f, 82f, 60f, 42f, 60f, 68f, 50f, 91f),
+                    rows = _state.value.itemsFor(e).mapIndexed { idx, item ->
+                        listOf(
+                            (idx + 1).toString(),
+                            if (item.sizeLength != null && item.sizeWidth != null) "${fmtD(item.sizeLength)} x ${fmtD(item.sizeWidth)} ft" else "",
+                            item.thicknessMm?.let { "$it mm" } ?: "",
+                            item.pcs.toString(),
+                            item.sqft?.let { fmtD(it) } ?: "",
+                            item.glueLine ?: "",
+                            item.naValue ?: "",
+                            item.productName ?: "",
+                        )
+                    },
                 )
             )
         }

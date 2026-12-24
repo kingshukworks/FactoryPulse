@@ -110,4 +110,25 @@ data class Lot(
         get() = if (sizeLength != null && sizeWidth != null) sizeLength * sizeWidth * totalQty else null
 }
 
-
+/** One end-of-day production sheet line for Hot Press: size, pcs, sqft, glue line, N.A, product. */
+@Serializable
+data class ProductionItem(
+    val id: String,
+    @SerialName("factory_id") val factoryId: String? = null,
+    @SerialName("entry_id") val entryId: String,
+    @SerialName("size_length") val sizeLength: Double? = null,
+    @SerialName("size_width") val sizeWidth: Double? = null,
+    @SerialName("thickness_mm") val thicknessMm: Int? = null,
+    val pcs: Int = 0,
+    @SerialName("glue_line") val glueLine: String? = null,
+    @SerialName("na_value") val naValue: String? = null,
+    @SerialName("product_name") val productName: String? = null,
+    @SerialName("created_by") val createdBy: String? = null,
+    @SerialName("is_demo") val isDemo: Boolean = false,
+    @SerialName("client_id") val clientId: String = "",
+    @SerialName("created_at") val createdAt: String? = null,
+) {
+    /** Square feet for this row: pcs x length x width. */
+    val sqft: Double?
+        get() = if (sizeLength != null && sizeWidth != null) sizeLength * sizeWidth * pcs else null
+}

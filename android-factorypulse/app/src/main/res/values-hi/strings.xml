@@ -189,4 +189,12 @@
     <string name="supervisor_hint">सुपरवाइज़र इस ईमेल और अस्थायी पासवर्ड से साइन इन करेगा, फिर अपना पासवर्ड बदल लेगा। दोनों निजी तौर पर साझा करें।</string>
     <string name="supervisor_created">सुपरवाइज़र खाता बन गया</string>
     <string name="err_supervisor_fields">नाम, मान्य ईमेल और कम से कम 6 अक्षरों का पासवर्ड भरें।</string>
+    <string name="production_items">दिन के अंत की प्रोडक्शन एंट्री</string>
+    <string name="production_items_hint">दिन के अंत में हॉट प्रेस सुपरवाइज़र, ओनर या एडमिन भरेंगे।</string>
+    <string name="add_production_item">आइटम जोड़ें</string>
+    <string name="edit_production_item">आइटम संपादित करें</string>
+    <string name="no_items">अभी कोई आइटम नहीं। दिन की प्रोडक्शन पंक्तियाँ यहाँ जोड़ें।</string>
+    <string name="item_deleted">आइटम हटा दिया गया</string>
+    <string name="sl_no">क्र. सं.</string>
+    <string name="err_pcs">पीस की सही संख्या भरें</string>
 </resources>

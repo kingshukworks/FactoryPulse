@@ -189,4 +189,12 @@
     <string name="supervisor_hint">The supervisor signs in with this email and temporary password, then sets their own. Share both with them privately.</string>
     <string name="supervisor_created">Supervisor account created</string>
     <string name="err_supervisor_fields">Enter a name, a valid email and a password of at least 6 characters.</string>
+    <string name="production_items">End-of-day production items</string>
+    <string name="production_items_hint">Filled at end of day by the Hot Press supervisor, owner or admin.</string>
+    <string name="add_production_item">Add item</string>
+    <string name="edit_production_item">Edit item</string>
+    <string name="no_items">No items yet. Add the day\'s production rows here.</string>
+    <string name="item_deleted">Item deleted</string>
+    <string name="sl_no">Sl. No</string>
+    <string name="err_pcs">Enter a valid number of pieces</string>
 </resources>

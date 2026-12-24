@@ -249,6 +249,73 @@ export type Database = {
           },
         ]
       }
+      production_items: {
+        Row: {
+          client_id: string
+          created_at: string
+          created_by: string
+          entry_id: string
+          factory_id: string
+          glue_line: string | null
+          id: string
+          is_demo: boolean
+          na_value: string | null
+          pcs: number
+          product_name: string | null
+          size_length: number | null
+          size_width: number | null
+          thickness_mm: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          created_at?: string
+          created_by?: string
+          entry_id: string
+          factory_id: string
+          glue_line?: string | null
+          id?: string
+          is_demo?: boolean
+          na_value?: string | null
+          pcs?: number
+          product_name?: string | null
+          size_length?: number | null
+          size_width?: number | null
+          thickness_mm?: number | null
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          created_by?: string
+          entry_id?: string
+          factory_id?: string
+          glue_line?: string | null
+          id?: string
+          is_demo?: boolean
+          na_value?: string | null
+          pcs?: number
+          product_name?: string | null
+          size_length?: number | null
+          size_width?: number | null
+          thickness_mm?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "production_items_entry_id_fkey"
+            columns: ["entry_id"]
+            isOneToOne: false
+            referencedRelation: "production_entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "production_items_factory_id_fkey"
+            columns: ["factory_id"]
+            isOneToOne: false
+            referencedRelation: "factories"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           created_at: string

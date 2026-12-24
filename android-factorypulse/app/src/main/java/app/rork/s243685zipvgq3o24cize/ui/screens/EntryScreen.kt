@@ -58,6 +58,7 @@ import app.rork.s243685zipvgq3o24cize.R
 import app.rork.s243685zipvgq3o24cize.data.CONSUMABLE_KEYS
 import app.rork.s243685zipvgq3o24cize.data.Lot
 import app.rork.s243685zipvgq3o24cize.data.ProductionEntry
+import app.rork.s243685zipvgq3o24cize.data.ProductionItem
 import app.rork.s243685zipvgq3o24cize.ui.AppViewModel
 import app.rork.s243685zipvgq3o24cize.ui.UiState
 import app.rork.s243685zipvgq3o24cize.ui.components.BigButton
@@ -327,6 +328,8 @@ fun EntryDetailScreen(state: UiState, viewModel: AppViewModel, entryClientId: St
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showChart by remember { mutableStateOf(false) }
     var chartFinalize by remember { mutableStateOf(false) }
+    var showItemForm by remember { mutableStateOf(false) }
+    var editingItem by remember { mutableStateOf<ProductionItem?>(null) }
 
     fun toast(res: Int) = Toast.makeText(context, context.getString(res), Toast.LENGTH_LONG).show()
 
@@ -386,6 +389,17 @@ fun EntryDetailScreen(state: UiState, viewModel: AppViewModel, entryClientId: St
                     entry = entry,
                     canEdit = canEdit,
                     onEdit = { chartFinalize = false; showChart = true },
+                )
+                ProductionItemsSection(
+                    items = state.itemsFor(entry),
+                    pendingItemIds = state.pendingItemIds,
+                    canEdit = canEdit,
+                    onAdd = { editingItem = null; showItemForm = true },
+                    onEdit = { editingItem = it; showItemForm = true },
+                    onDelete = {
+                        viewModel.deleteItem(it.clientId)
+                        toast(R.string.item_deleted)
+                    },
                 )
             }
 
@@ -473,6 +487,19 @@ fun EntryDetailScreen(state: UiState, viewModel: AppViewModel, entryClientId: St
             onSaved = {
                 showLotForm = false
                 toast(R.string.lot_saved)
+            },
+        )
+    }
+
+    if (showItemForm) {
+        ItemFormCard(
+            entryClientId = entry.clientId,
+            editing = editingItem,
+            viewModel = viewModel,
+            onClose = { showItemForm = false },
+            onSaved = {
+                showItemForm = false
+                toast(R.string.entry_saved)
             },
         )
     }
@@ -886,7 +913,7 @@ private fun LotFormCard(
                                 viewModel.addLot(
                                     entry.clientId, lotNo, items, rej, reason,
                                     len, wid, thick, ply, pressure, temperature,
-                                    inTime, outTime, productName, glueLine, naValue,
+                                    inTime, outTime, productName,
                                 ) { err ->
                                     if (err == null) onSaved() else error = err
                                 }
@@ -894,12 +921,198 @@ private fun LotFormCard(
                                 viewModel.updateLot(
                                     editing.clientId, lotNo, items, rej, reason,
                                     len, wid, thick, ply, pressure, temperature,
-                                    inTime, outTime, productName, glueLine, naValue,
+                                    inTime, outTime, productName,
                                 ) { err ->
                                     if (err == null) onSaved() else error = err
                                 }
                             }
                         }
+                },
+                modifier = Modifier.fillMaxWidth().padding(16.dp).navigationBarsPadding(),
+            )
+        }
+    }
+}
+
+/** End-of-day production sheet: Sl. no, size, thickness, pcs, sqft, glue line, N.A, product. */
+@Composable
+private fun ProductionItemsSection(
+    items: List<ProductionItem>,
+    pendingItemIds: Set<String>,
+    canEdit: Boolean,
+    onAdd: () -> Unit,
+    onEdit: (ProductionItem) -> Unit,
+    onDelete: (ProductionItem) -> Unit,
+) {
+    SectionTitle(stringResource(R.string.production_items))
+    Text(
+        stringResource(R.string.production_items_hint),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    if (items.isEmpty()) {
+        Text(
+            stringResource(R.string.no_items),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    } else {
+        items.forEachIndexed { index, item ->
+            Card(
+                shape = MaterialTheme.shapes.medium,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+            ) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "${stringResource(R.string.sl_no)} ${index + 1}",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (item.clientId in pendingItemIds) {
+                            Text(
+                                stringResource(R.string.pending_sync),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.tertiary,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                        if (canEdit) {
+                            TextButton(onClick = { onEdit(item) }, modifier = Modifier.height(40.dp)) {
+                                Icon(Icons.Filled.Edit, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            }
+                            TextButton(onClick = { onDelete(item) }, modifier = Modifier.height(40.dp)) {
+                                Icon(Icons.Filled.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                            }
+                        }
+                    }
+                    val size = if (item.sizeLength != null && item.sizeWidth != null)
+                        "${fmtD(item.sizeLength)} x ${fmtD(item.sizeWidth)} ft"
+                    else if (item.sizeLength != null) "${fmtD(item.sizeLength)} ft" else ""
+                    val details = listOfNotNull(
+                        if (size.isNotEmpty()) "${stringResource(R.string.size_ft)} $size" else null,
+                        item.thicknessMm?.let { "${stringResource(R.string.thickness_mm)} $it" },
+                        "${stringResource(R.string.pcs)} ${item.pcs}",
+                        item.sqft?.let { "${stringResource(R.string.sqft_label)} ${fmtD(it)}" },
+                    ).joinToString("  ·  ")
+                    if (details.isNotEmpty()) {
+                        Text(details, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    val extras = listOfNotNull(
+                        item.glueLine?.let { "${stringResource(R.string.glue_line)} $it" },
+                        item.naValue?.let { "${stringResource(R.string.na_field)} $it" },
+                        item.productName?.let { "${stringResource(R.string.product_name)} $it" },
+                    ).joinToString("  ·  ")
+                    if (extras.isNotEmpty()) {
+                        Text(extras, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+    }
+    if (canEdit) {
+        BigButton(
+            text = stringResource(R.string.add_production_item),
+            onClick = onAdd,
+            icon = Icons.Filled.Add,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+/** Full-screen form for one end-of-day production item row. */
+@Composable
+private fun ItemFormCard(
+    entryClientId: String,
+    editing: ProductionItem?,
+    viewModel: AppViewModel,
+    onClose: () -> Unit,
+    onSaved: () -> Unit,
+) {
+    val context = LocalContext.current
+    var lengthFt by remember(editing?.clientId) { mutableStateOf(editing?.sizeLength?.let { fmtD(it) } ?: "") }
+    var widthFt by remember(editing?.clientId) { mutableStateOf(editing?.sizeWidth?.let { fmtD(it) } ?: "") }
+    var thickness by remember(editing?.clientId) { mutableStateOf(editing?.thicknessMm?.toString() ?: "") }
+    var pcs by remember(editing?.clientId) { mutableStateOf(editing?.pcs?.toString() ?: "") }
+    var glueLine by remember(editing?.clientId) { mutableStateOf(editing?.glueLine ?: "") }
+    var naValue by remember(editing?.clientId) { mutableStateOf(editing?.naValue ?: "") }
+    var productName by remember(editing?.clientId) { mutableStateOf(editing?.productName ?: "") }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    val sqftPreview = pcs.toIntOrNull()?.let { p ->
+        lengthFt.toDoubleOrNull()?.let { l ->
+            widthFt.toDoubleOrNull()?.let { w -> l * w * p }
+        }
+    }
+
+    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(Modifier.fillMaxSize()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    stringResource(if (editing == null) R.string.add_production_item else R.string.edit_production_item),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = onClose, modifier = Modifier.height(48.dp)) {
+                    Text(stringResource(R.string.cancel), fontWeight = FontWeight.SemiBold)
+                }
+            }
+            Column(
+                Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    HpField(stringResource(R.string.length_ft), lengthFt, { lengthFt = it }, Modifier.weight(1f), number = true)
+                    HpField(stringResource(R.string.width_ft), widthFt, { widthFt = it }, Modifier.weight(1f), number = true)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    HpField(stringResource(R.string.thickness_mm), thickness, { thickness = it }, Modifier.weight(1f), number = true)
+                    HpField(stringResource(R.string.pcs), pcs, { pcs = it }, Modifier.weight(1f), number = true)
+                }
+                if (sqftPreview != null && sqftPreview > 0) {
+                    Text(
+                        "${stringResource(R.string.sqft_label)}: ${fmtD(sqftPreview)}",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                HpField(stringResource(R.string.glue_line), glueLine, { glueLine = it }, Modifier.fillMaxWidth())
+                HpField(stringResource(R.string.na_field), naValue, { naValue = it }, Modifier.fillMaxWidth())
+                HpField(stringResource(R.string.product_name), productName, { productName = it }, Modifier.fillMaxWidth())
+                error?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            BigButton(
+                text = stringResource(R.string.save_entry),
+                onClick = {
+                    val pcsVal = pcs.toIntOrNull()
+                    if (pcsVal == null || pcsVal < 0) {
+                        error = context.getString(R.string.err_pcs)
+                    } else {
+                        val sl = lengthFt.toDoubleOrNull()
+                        val sw = widthFt.toDoubleOrNull()
+                        val th = thickness.toIntOrNull()
+                        if (editing == null) {
+                            viewModel.addItem(entryClientId, sl, sw, th, pcsVal, glueLine, naValue, productName) { err2 ->
+                                if (err2 == null) onSaved() else error = err2
+                            }
+                        } else {
+                            viewModel.updateItem(editing.clientId, sl, sw, th, pcsVal, glueLine, naValue, productName) { err2 ->
+                                if (err2 == null) onSaved() else error = err2
+                            }
+                        }
+                    }
                 },
                 modifier = Modifier.fillMaxWidth().padding(16.dp).navigationBarsPadding(),
             )

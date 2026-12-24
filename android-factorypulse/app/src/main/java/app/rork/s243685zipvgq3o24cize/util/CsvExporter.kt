@@ -6,6 +6,7 @@ import app.rork.s243685zipvgq3o24cize.data.CONSUMABLE_ENGLISH
 import app.rork.s243685zipvgq3o24cize.data.CONSUMABLE_KEYS
 import app.rork.s243685zipvgq3o24cize.data.Lot
 import app.rork.s243685zipvgq3o24cize.data.ProductionEntry
+import app.rork.s243685zipvgq3o24cize.data.ProductionItem
 import java.io.File
 
 object CsvExporter {
@@ -15,6 +16,7 @@ object CsvExporter {
         departmentNames: Map<String, String>,
         lotCounts: Map<String, Int> = emptyMap(),
         lots: List<Lot> = emptyList(),
+        items: List<ProductionItem> = emptyList(),
     ): String {
         val sb = StringBuilder()
         sb.append("Date,Department,Status,Lots,Target Qty,Produced Qty,Rejected Qty,Good Output,Downtime (min),Pending Qty,Efficiency %,Notes\r\n")
@@ -39,10 +41,12 @@ object CsvExporter {
         }
 
         // Hot Press lots: one row per lot with the press details.
-        val hpEntries = entries.filter { e -> lots.any { it.entryId == e.id && it.sizeLength != null } }
+        val hpEntries = entries.filter { e ->
+            lots.any { it.entryId == e.id && it.sizeLength != null } || items.any { it.entryId == e.id }
+        }
         if (hpEntries.isNotEmpty()) {
             sb.append("\r\n*HOT PRESS PRODUCTION*\r\n")
-            sb.append("Date,Department,Lot No,Size (ft),Thickness (mm),Ply,Pcs,Sqft,Pressure,Temperature,In,Out,Product Name,Glue Line,N.A\r\n")
+            sb.append("Date,Department,Lot No,Size (ft),Thickness (mm),Ply,Pcs,Sqft,Pressure,Temperature,In,Out,Product Name\r\n")
             for (e in hpEntries) {
                 val dept = departmentNames[e.departmentId] ?: ""
                 lots.filter { it.entryId == e.id }.forEach { l ->
@@ -54,10 +58,29 @@ object CsvExporter {
                             l.thicknessMm?.toString() ?: "", l.ply ?: "", l.totalQty.toString(),
                             l.sqft?.let { String.format("%.2f", it) } ?: "",
                             l.pressure ?: "", l.temperature ?: "", l.inTime ?: "", l.outTime ?: "",
-                            l.productName ?: "", l.glueLine ?: "", l.naValue ?: "",
+                            l.productName ?: "",
                         ).joinToString(",") { escape(it) }
                     )
                 }
+            }
+            sb.append("\r\n*END OF DAY PRODUCTION ITEMS*\r\n")
+            sb.append("Date,Department,Sl. No,Size (ft),Thickness (mm),Pcs,Sqft,Glue Line,N.A,Product Name\r\n")
+            for (e in hpEntries) {
+                val dept = departmentNames[e.departmentId] ?: ""
+                items.filter { it.entryId == e.id }
+                    .sortedWith(compareBy<ProductionItem> { it.createdAt ?: "9999" }.thenBy { it.clientId })
+                    .forEachIndexed { idx, item ->
+                        val size = if (item.sizeLength != null && item.sizeWidth != null)
+                            "${fmtD(item.sizeLength)}x${fmtD(item.sizeWidth)}" else ""
+                        sb.appendLine(
+                            listOf(
+                                e.entryDate, dept, (idx + 1).toString(), size,
+                                item.thicknessMm?.toString() ?: "", item.pcs.toString(),
+                                item.sqft?.let { String.format("%.2f", it) } ?: "",
+                                item.glueLine ?: "", item.naValue ?: "", item.productName ?: "",
+                            ).joinToString(",") { escape(it) }
+                        )
+                    }
             }
             sb.append("\r\n*HOT PRESS PRODUCTION CHART*\r\n")
             sb.append("Date,Department,Item,Qty\r\n")
