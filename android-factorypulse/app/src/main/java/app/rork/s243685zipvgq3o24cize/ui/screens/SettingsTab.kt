@@ -54,6 +54,7 @@ import app.rork.s243685zipvgq3o24cize.ui.UiState
 internal fun SettingsTab(state: UiState, viewModel: AppViewModel, onLanguageChanged: () -> Unit) {
     val context = LocalContext.current
     var confirmDemo by remember { mutableStateOf(false) }
+    var showAddSupervisor by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -116,6 +117,15 @@ internal fun SettingsTab(state: UiState, viewModel: AppViewModel, onLanguageChan
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    if (state.isOwner) {
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedButton(
+                            onClick = { showAddSupervisor = true },
+                            modifier = Modifier.fillMaxWidth().height(52.dp),
+                        ) {
+                            Text(stringResource(R.string.add_supervisor), fontWeight = FontWeight.SemiBold)
+                        }
+                    }
                     Spacer(Modifier.height(8.dp))
                     if (state.team.isEmpty()) {
                         Text(
@@ -132,46 +142,6 @@ internal fun SettingsTab(state: UiState, viewModel: AppViewModel, onLanguageChan
             }
         }
 
-        if (state.isManager) {
-            Card(shape = MaterialTheme.shapes.large) {
-                Column(Modifier.fillMaxWidth().padding(18.dp)) {
-                    Text(
-                        stringResource(R.string.employees),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        stringResource(R.string.employees_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    if (state.employees.isEmpty()) {
-                        Text(
-                            stringResource(R.string.no_employees),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    state.employees.forEach { emp ->
-                        HorizontalDivider()
-                        EmployeeRow(emp, state) { viewModel.deleteEmployee(emp.id) }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    var showAdd by remember { mutableStateOf(false) }
-                    OutlinedButton(
-                        onClick = { showAdd = true },
-                        modifier = Modifier.fillMaxWidth().height(52.dp),
-                    ) {
-                        Text(stringResource(R.string.add_employee), fontWeight = FontWeight.SemiBold)
-                    }
-                    if (showAdd) {
-                        EmployeeDialog(state, viewModel) { showAdd = false }
-                    }
-                }
-            }
-        }
 
         Card(shape = MaterialTheme.shapes.large) {
             Column(Modifier.fillMaxWidth().padding(18.dp)) {
@@ -254,6 +224,10 @@ internal fun SettingsTab(state: UiState, viewModel: AppViewModel, onLanguageChan
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+
+    if (showAddSupervisor) {
+        AddSupervisorDialog(state, viewModel) { showAddSupervisor = false }
     }
 
     if (confirmDemo) {
@@ -420,97 +394,64 @@ private fun TeamMemberRow(member: Profile, state: UiState, viewModel: AppViewMod
     }
 }
 
+/** Owner creates a supervisor account outright: name, email, temporary password, department. */
 @Composable
-private fun EmployeeRow(emp: app.rork.s243685zipvgq3o24cize.data.Employee, state: UiState, onDelete: () -> Unit) {
-    var confirm by remember { mutableStateOf(false) }
+private fun AddSupervisorDialog(state: UiState, viewModel: AppViewModel, onClose: () -> Unit) {
     val context = LocalContext.current
-    val deptNames = state.departments.associate { it.id to it.name }
-    Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
+    var name by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var departmentId by remember { mutableStateOf<String?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = { if (!busy) onClose() },
+        title = { Text(stringResource(R.string.add_supervisor), fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    emp.fullName,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    listOfNotNull(
-                        emp.departmentId?.let { deptNames[it] } ?: stringResource(R.string.no_department),
-                        emp.phone,
-                    ).joinToString("  ·  "),
+                    stringResource(R.string.supervisor_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-            }
-            TextButton(onClick = { confirm = true }, modifier = Modifier.height(44.dp)) {
-                Icon(Icons.Filled.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
-            }
-        }
-    }
-    if (confirm) {
-        AlertDialog(
-            onDismissRequest = { confirm = false },
-            title = { Text(stringResource(R.string.remove), fontWeight = FontWeight.Bold) },
-            text = { Text(emp.fullName) },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirm = false
-                    onDelete()
-                    Toast.makeText(context, context.getString(R.string.employee_removed), Toast.LENGTH_LONG).show()
-                }) {
-                    Text(stringResource(R.string.remove), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirm = false }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            },
-        )
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun EmployeeDialog(state: UiState, viewModel: AppViewModel, onClose: () -> Unit) {
-    val context = LocalContext.current
-    var name by remember { mutableStateOf("") }
-    var phone by remember { mutableStateOf("") }
-    var deptId by remember { mutableStateOf<String?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
-    AlertDialog(
-        onDismissRequest = onClose,
-        title = { Text(stringResource(R.string.add_employee), fontWeight = FontWeight.Bold) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text(stringResource(R.string.employee_name)) },
+                    label = { Text(stringResource(R.string.supervisor_name)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     shape = MaterialTheme.shapes.medium,
                 )
                 OutlinedTextField(
-                    value = phone,
-                    onValueChange = { phone = it },
-                    label = { Text(stringResource(R.string.phone_optional)) },
+                    value = email,
+                    onValueChange = { email = it },
+                    label = { Text(stringResource(R.string.email)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     shape = MaterialTheme.shapes.medium,
                 )
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
-                        selected = deptId == null,
-                        onClick = { deptId = null },
-                        label = { Text(stringResource(R.string.no_department)) },
-                    )
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it },
+                    label = { Text(stringResource(R.string.temp_password)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.medium,
+                )
+                Text(
+                    stringResource(R.string.department),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
                     state.departments.forEach { dept ->
                         FilterChip(
-                            selected = deptId == dept.id,
-                            onClick = { deptId = dept.id },
+                            selected = departmentId == dept.id,
+                            onClick = { departmentId = if (departmentId == dept.id) null else dept.id },
                             label = { Text(dept.name, maxLines = 1) },
                         )
                     }
@@ -521,27 +462,30 @@ private fun EmployeeDialog(state: UiState, viewModel: AppViewModel, onClose: () 
             }
         },
         confirmButton = {
-            TextButton(onClick = {
-                if (name.isBlank()) {
-                    error = context.getString(R.string.err_required)
-                } else {
-                    viewModel.addEmployee(name, deptId, phone) { err ->
+            TextButton(
+                enabled = !busy,
+                onClick = {
+                    if (name.isBlank() || email.isBlank() || password.length < 6) {
+                        error = context.getString(R.string.err_supervisor_fields)
+                        return@TextButton
+                    }
+                    busy = true
+                    viewModel.createSupervisor(name, email, password, departmentId) { err ->
+                        busy = false
                         if (err == null) {
-                            Toast.makeText(context, context.getString(R.string.employee_added), Toast.LENGTH_LONG).show()
+                            onClose()
+                            Toast.makeText(context, context.getString(R.string.supervisor_created), Toast.LENGTH_LONG).show()
                         } else {
-                            Toast.makeText(context, err, Toast.LENGTH_LONG).show()
+                            error = err
                         }
                     }
-                    onClose()
-                }
-            }) {
-                Text(stringResource(R.string.ok), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                },
+            ) {
+                Text(stringResource(R.string.add_supervisor), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
-            TextButton(onClick = onClose) {
-                Text(stringResource(R.string.cancel))
-            }
+            TextButton(onClick = { if (!busy) onClose() }) { Text(stringResource(R.string.cancel)) }
         },
     )
 }

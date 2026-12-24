@@ -2,6 +2,7 @@ package app.rork.s243685zipvgq3o24cize.ui.screens
 
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -328,6 +330,7 @@ fun EntryDetailScreen(state: UiState, viewModel: AppViewModel, entryClientId: St
 
     fun toast(res: Int) = Toast.makeText(context, context.getString(res), Toast.LENGTH_LONG).show()
 
+    Box(modifier = Modifier.fillMaxSize()) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -456,6 +459,7 @@ fun EntryDetailScreen(state: UiState, viewModel: AppViewModel, entryClientId: St
                 )
             }
         }
+    }
     }
 
     if (showLotForm) {
@@ -777,19 +781,29 @@ private fun LotFormCard(
     var error by remember { mutableStateOf<String?>(null) }
     val good = (items - rejected).coerceAtLeast(0)
 
-    Card(
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-    ) {
-        Column(
-            Modifier.fillMaxWidth().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Text(
-                stringResource(if (editing == null) R.string.add_lot else R.string.edit_lot),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-            )
+    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(Modifier.fillMaxSize()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    stringResource(if (editing == null) R.string.add_lot else R.string.edit_lot),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = onClose, modifier = Modifier.height(48.dp)) {
+                    Text(stringResource(R.string.cancel), fontWeight = FontWeight.SemiBold)
+                }
+            }
+            Column(
+                Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
             OutlinedTextField(
                 value = lotNo,
                 onValueChange = { lotNo = it },
@@ -854,13 +868,13 @@ private fun LotFormCard(
                 shape = MaterialTheme.shapes.medium,
                 minLines = 1,
             )
-            error?.let {
-                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                BigButton(
-                    text = stringResource(R.string.save_entry),
-                    onClick = {
+                    error?.let {
+                        Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            BigButton(
+                text = stringResource(R.string.save_entry),
+                onClick = {
                         if (items < 1) {
                             error = context.getString(R.string.err_lot_items)
                         } else {
@@ -886,16 +900,9 @@ private fun LotFormCard(
                                 }
                             }
                         }
-                    },
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(
-                    onClick = onClose,
-                    modifier = Modifier.height(60.dp),
-                ) {
-                    Text(stringResource(R.string.cancel), fontWeight = FontWeight.SemiBold)
-                }
-            }
+                },
+                modifier = Modifier.fillMaxWidth().padding(16.dp).navigationBarsPadding(),
+            )
         }
     }
 }
@@ -981,17 +988,32 @@ private fun ConsumablesChartDialog(
     var values by remember { mutableStateOf(CONSUMABLE_KEYS.associateWith { entry.consumables[it] ?: "" }) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.production_chart), fontWeight = FontWeight.Bold) },
-        text = {
+    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(Modifier.fillMaxSize()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    stringResource(R.string.production_chart),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = onDismiss, modifier = Modifier.height(48.dp)) {
+                    Text(stringResource(R.string.cancel), fontWeight = FontWeight.SemiBold)
+                }
+            }
             Column(
-                Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(
                     stringResource(R.string.chart_hint),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 CONSUMABLE_KEYS.forEach { key ->
@@ -1008,39 +1030,32 @@ private fun ConsumablesChartDialog(
                     Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
                 }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                val cleaned = values.filterValues { it.isNotBlank() }
-                viewModel.saveConsumables(entry.clientId, cleaned) { err ->
-                    if (err == null) {
-                        if (finalizeAfter) {
-                            viewModel.setEntryFinalized(entry.clientId, true) { e2 ->
-                                onDismiss()
-                                if (e2 == null) {
-                                    Toast.makeText(context, context.getString(R.string.shift_finalized_toast), Toast.LENGTH_LONG).show()
-                                } else {
-                                    Toast.makeText(context, e2, Toast.LENGTH_LONG).show()
+            BigButton(
+                text = stringResource(if (finalizeAfter) R.string.save_finalize else R.string.save_entry),
+                onClick = {
+                    val cleaned = values.filterValues { it.isNotBlank() }
+                    viewModel.saveConsumables(entry.clientId, cleaned) { err ->
+                        if (err == null) {
+                            if (finalizeAfter) {
+                                viewModel.setEntryFinalized(entry.clientId, true) { e2 ->
+                                    onDismiss()
+                                    if (e2 == null) {
+                                        Toast.makeText(context, context.getString(R.string.shift_finalized_toast), Toast.LENGTH_LONG).show()
+                                    } else {
+                                        Toast.makeText(context, e2, Toast.LENGTH_LONG).show()
+                                    }
                                 }
+                            } else {
+                                onDismiss()
+                                Toast.makeText(context, context.getString(R.string.entry_saved), Toast.LENGTH_LONG).show()
                             }
                         } else {
-                            onDismiss()
-                            Toast.makeText(context, context.getString(R.string.entry_saved), Toast.LENGTH_LONG).show()
+                            error = err
                         }
-                    } else {
-                        error = err
                     }
-                }
-            }) {
-                Text(
-                    stringResource(if (finalizeAfter) R.string.save_finalize else R.string.save_entry),
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
-        },
-    )
+                },
+                modifier = Modifier.fillMaxWidth().padding(16.dp).navigationBarsPadding(),
+            )
+        }
+    }
 }

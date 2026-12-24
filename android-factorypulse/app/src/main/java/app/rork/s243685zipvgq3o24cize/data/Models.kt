@@ -110,14 +110,4 @@ data class Lot(
         get() = if (sizeLength != null && sizeWidth != null) sizeLength * sizeWidth * totalQty else null
 }
 
-/** A worker in the owner's directory (not an app account). */
-@Serializable
-data class Employee(
-    val id: String,
-    @SerialName("factory_id") val factoryId: String? = null,
-    @SerialName("full_name") val fullName: String = "",
-    @SerialName("department_id") val departmentId: String? = null,
-    val phone: String? = null,
-    val active: Boolean = true,
-    @SerialName("created_at") val createdAt: String? = null,
-)
+

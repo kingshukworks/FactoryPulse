@@ -183,4 +183,10 @@
     <string name="liquor_ammonia">Liquor Ammonia</string>
     <string name="red_oxide">Red Oxide</string>
     <string name="save_finalize">Save &amp; finalize</string>
+    <string name="add_supervisor">Add supervisor</string>
+    <string name="supervisor_name">Supervisor name</string>
+    <string name="temp_password">Temporary password (min 6 chars)</string>
+    <string name="supervisor_hint">The supervisor signs in with this email and temporary password, then sets their own. Share both with them privately.</string>
+    <string name="supervisor_created">Supervisor account created</string>
+    <string name="err_supervisor_fields">Enter a name, a valid email and a password of at least 6 characters.</string>
 </resources>

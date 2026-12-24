@@ -106,7 +106,6 @@ class Repository(private val store: LocalStore, private val api: SupabaseApi) {
             pendingEntryDeletes = emptyList(),
             pendingProfileDeletes = emptyList(),
             team = emptyList(),
-            employees = emptyList(),
         )
     )
 
@@ -280,26 +279,17 @@ class Repository(private val store: LocalStore, private val api: SupabaseApi) {
                 ).map { repoJson.decodeFromJsonElement(Profile.serializer(), it.jsonObject) }
                 else listOf(profile)
             }
-            val employeesD = async {
-                api.select(
-                    "employees",
-                    "select=*&order=full_name.asc&factory_id=eq.${profile.factoryId}",
-                    token
-                ).map { repoJson.decodeFromJsonElement(Employee.serializer(), it.jsonObject) }
-            }
             val factory = factoryD.await()
             val serverDepts = deptsD.await()
             val serverEntries = entriesD.await()
             val serverLots = lotsD.await()
             val serverTeam = teamD.await()
-            val serverEmployees = employeesD.await()
 
             set(
                 data.copy(
                     profile = profile,
                     factory = factory,
                     team = serverTeam,
-                    employees = mergeEmployees(serverEmployees, data.employees),
                     departments = mergeDepartments(serverDepts, data.departments),
                     entries = mergeEntries(serverEntries, data.entries),
                     lots = mergeLots(serverLots, data.lots),
@@ -310,11 +300,6 @@ class Repository(private val store: LocalStore, private val api: SupabaseApi) {
                 seedDemoData(token, profile.factoryId)
             }
         }
-    }
-
-    private fun mergeEmployees(server: List<Employee>, local: List<Employee>): List<Employee> {
-        val serverIds = server.map { it.id }.toSet()
-        return (server + local.filter { it.id !in serverIds }).sortedBy { it.fullName.lowercase() }
     }
 
     private fun mergeDepartments(server: List<Department>, local: List<Department>): List<Department> {
@@ -700,38 +685,39 @@ class Repository(private val store: LocalStore, private val api: SupabaseApi) {
 
     // ---- Employees directory (owner / admin) ----
 
-    suspend fun addEmployee(fullName: String, departmentId: String?, phone: String?): Boolean {
-        val name = fullName.trim()
-        if (name.isEmpty()) return false
-        if (data.employees.any { it.fullName.equals(name, ignoreCase = true) }) return true
-        val emp = Employee(
-            id = newId(),
-            factoryId = data.profile?.factoryId,
-            fullName = name,
-            departmentId = departmentId,
-            phone = phone?.trim()?.takeIf { it.isNotEmpty() },
+    /**
+     * Owner creates a supervisor account outright: signs the account up with a
+     * temporary password (without touching the owner's session), attaches the
+     * supervisor profile to this factory and assigns the department.
+     */
+    suspend fun createSupervisor(fullName: String, email: String, password: String, departmentId: String?) {
+        val code = data.factory?.code ?: throw ApiError("Factory code missing")
+        val resp = api.signUp(email.trim(), password)
+        val newTok = resp["access_token"]?.jsonPrimitive?.content
+            ?: throw ApiError("Could not create the account (email may already be registered)")
+        val newUid = resp["user"]?.jsonObject?.get("id")?.jsonPrimitive?.content
+            ?: throw ApiError("Unexpected sign-up response")
+        api.rpc(
+            "signup_profile",
+            buildJsonObject {
+                put("p_full_name", fullName.trim())
+                put("p_factory_code", code)
+                put("p_role", "supervisor")
+            },
+            newTok,
         )
-        set(data.copy(employees = data.employees + emp))
-        try {
-            withAuth { token ->
-                api.insert(
-                    "employees",
-                    JsonArray(listOf(repoJson.encodeToJsonElement(Employee.serializer(), emp))),
-                    token,
+        if (departmentId != null) {
+            data.session?.accessToken?.let { myTok ->
+                api.patch(
+                    "profiles",
+                    "id=eq.$newUid",
+                    buildJsonObject { put("department_id", departmentId) },
+                    myTok,
                 )
             }
-        } catch (_: Exception) {
-            // Offline: stays locally and merges on the next pull.
         }
-        return true
-    }
-
-    suspend fun deleteEmployee(id: String) {
-        try {
-            withAuth { token -> api.deleteRows("employees", "id", id, token) }
-        } catch (_: Exception) {
-        }
-        set(data.copy(employees = data.employees.filter { it.id != id }))
+        // Pull the new member into the team list.
+        try { withAuth { loadAll() } } catch (_: Exception) {}
     }
 
     private suspend fun syncProfileDeletes(token: String) {

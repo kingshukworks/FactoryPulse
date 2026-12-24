@@ -54,52 +54,6 @@ export type Database = {
           },
         ]
       }
-      employees: {
-        Row: {
-          active: boolean
-          created_at: string
-          department_id: string | null
-          factory_id: string
-          full_name: string
-          id: string
-          phone: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          active?: boolean
-          created_at?: string
-          department_id?: string | null
-          factory_id: string
-          full_name: string
-          id?: string
-          phone?: string | null
-        }
-        Update: {
-          active?: boolean
-          created_at?: string
-          department_id?: string | null
-          factory_id?: string
-          full_name?: string
-          id?: string
-          phone?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "employees_department_id_fkey"
-            columns: ["department_id"]
-            isOneToOne: false
-            referencedRelation: "departments"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "employees_factory_id_fkey"
-            columns: ["factory_id"]
-            isOneToOne: false
-            referencedRelation: "factories"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       factories: {
         Row: {
           code: string

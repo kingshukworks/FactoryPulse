@@ -5,8 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.PaddingValues
@@ -19,10 +17,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -30,6 +31,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -182,8 +184,7 @@ internal fun DashboardTab(state: UiState) {
     }
 }
 
-/** Period + department selector shared by Dashboard and Reports. */
-@OptIn(ExperimentalLayoutApi::class)
+/** Period + department selector shared by Dashboard and Reports: two dropdowns, always fits. */
 @Composable
 internal fun FilterBar(
     period: String,
@@ -192,39 +193,66 @@ internal fun FilterBar(
     onDeptChange: (String?) -> Unit,
     departments: List<app.rork.s243685zipvgq3o24cize.data.Department>,
 ) {
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        FilterChip(
-            selected = period == "today",
-            onClick = { onPeriodChange("today") },
-            label = { Text(stringResource(R.string.period_today)) },
-        )
-        FilterChip(
-            selected = period == "week",
-            onClick = { onPeriodChange("week") },
-            label = { Text(stringResource(R.string.period_7d)) },
-        )
-        FilterChip(
-            selected = period == "month",
-            onClick = { onPeriodChange("month") },
-            label = { Text(stringResource(R.string.period_30d)) },
-        )
-        Spacer(Modifier.width(8.dp))
-        if (departments.size > 1) {
-            FilterChip(
-                selected = deptId == null,
-                onClick = { onDeptChange(null) },
-                label = { Text(stringResource(R.string.all_departments_short)) },
-            )
+    var periodMenu by remember { mutableStateOf(false) }
+    var deptMenu by remember { mutableStateOf(false) }
+    val periodLabel = stringResource(
+        when (period) {
+            "week" -> R.string.period_7d
+            "month" -> R.string.period_30d
+            else -> R.string.period_today
         }
-        departments.forEach { dept ->
+    )
+    val deptLabel = departments.firstOrNull { it.id == deptId }?.name
+        ?: stringResource(R.string.all_departments)
+
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box {
             FilterChip(
-                selected = deptId == dept.id,
-                onClick = { onDeptChange(dept.id) },
-                label = { Text(dept.name, maxLines = 1) },
+                selected = true,
+                onClick = { periodMenu = true },
+                label = { Text(periodLabel, fontWeight = FontWeight.SemiBold) },
+                trailingIcon = {
+                    Icon(Icons.Filled.ArrowDropDown, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                },
             )
+            DropdownMenu(expanded = periodMenu, onDismissRequest = { periodMenu = false }) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.period_today)) },
+                    onClick = { onPeriodChange("today"); periodMenu = false },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.period_7d)) },
+                    onClick = { onPeriodChange("week"); periodMenu = false },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.period_30d)) },
+                    onClick = { onPeriodChange("month"); periodMenu = false },
+                )
+            }
+        }
+        if (departments.size > 1) {
+            Box {
+                FilterChip(
+                    selected = true,
+                    onClick = { deptMenu = true },
+                    label = { Text(deptLabel, maxLines = 1, fontWeight = FontWeight.SemiBold) },
+                    trailingIcon = {
+                        Icon(Icons.Filled.ArrowDropDown, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    },
+                )
+                DropdownMenu(expanded = deptMenu, onDismissRequest = { deptMenu = false }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.all_departments)) },
+                        onClick = { onDeptChange(null); deptMenu = false },
+                    )
+                    departments.forEach { dept ->
+                        DropdownMenuItem(
+                            text = { Text(dept.name) },
+                            onClick = { onDeptChange(dept.id); deptMenu = false },
+                        )
+                    }
+                }
+            }
         }
     }
 }

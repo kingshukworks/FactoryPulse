@@ -56,32 +56,30 @@ internal fun DepartmentsTab(state: UiState, viewModel: AppViewModel) {
             .padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 120.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlinedTextField(
-                value = newName,
-                onValueChange = { newName = it },
-                label = { Text(stringResource(R.string.department_name)) },
-                singleLine = true,
-                modifier = Modifier.weight(1f),
-                shape = MaterialTheme.shapes.medium,
-            )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(checked = hotPress, onCheckedChange = { hotPress = it })
-                Text(stringResource(R.string.hot_press_section), style = MaterialTheme.typography.bodyMedium)
-            }
-            Button(
-                onClick = {
-                    if (newName.isNotBlank()) {
-                        viewModel.addDepartment(newName, hotPress) { }
-                        newName = ""
-                        hotPress = false
-                    }
-                },
-                modifier = Modifier.height(56.dp),
-                shape = MaterialTheme.shapes.medium,
-            ) {
-                Text(stringResource(R.string.add_department), fontWeight = FontWeight.SemiBold, maxLines = 1)
-            }
+        OutlinedTextField(
+            value = newName,
+            onValueChange = { newName = it },
+            label = { Text(stringResource(R.string.department_name)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.medium,
+        )
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Checkbox(checked = hotPress, onCheckedChange = { hotPress = it })
+            Text(stringResource(R.string.hot_press_section), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        }
+        Button(
+            onClick = {
+                if (newName.isNotBlank()) {
+                    viewModel.addDepartment(newName, hotPress) { }
+                    newName = ""
+                    hotPress = false
+                }
+            },
+            modifier = Modifier.fillMaxWidth().height(56.dp),
+            shape = MaterialTheme.shapes.medium,
+        ) {
+            Text(stringResource(R.string.add_department), fontWeight = FontWeight.SemiBold)
         }
 
         if (state.departments.isEmpty()) {

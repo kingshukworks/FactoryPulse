@@ -8,7 +8,6 @@ import app.rork.s243685zipvgq3o24cize.Config
 import app.rork.s243685zipvgq3o24cize.data.CONSUMABLE_ENGLISH
 import app.rork.s243685zipvgq3o24cize.data.CONSUMABLE_KEYS
 import app.rork.s243685zipvgq3o24cize.data.Department
-import app.rork.s243685zipvgq3o24cize.data.Employee
 import app.rork.s243685zipvgq3o24cize.data.Factory
 import app.rork.s243685zipvgq3o24cize.data.LocalStore
 import app.rork.s243685zipvgq3o24cize.data.Lot
@@ -36,7 +35,6 @@ data class UiState(
     val entries: List<ProductionEntry> = emptyList(),
     val lots: List<Lot> = emptyList(),
     val team: List<Profile> = emptyList(),
-    val employees: List<Employee> = emptyList(),
     val pendingIds: Set<String> = emptySet(),
     val pendingLotIds: Set<String> = emptySet(),
     val language: String = "en",
@@ -125,7 +123,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 entries = d.entries,
                 lots = d.lots,
                 team = d.team,
-                employees = d.employees,
                 pendingIds = d.pending.map { p -> p.clientId }.toSet(),
                 pendingLotIds = d.pendingLots.map { l -> l.clientId }.toSet(),
                 language = d.language,
@@ -349,26 +346,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             onResult(null)
         }
 
-    fun addEmployee(fullName: String, departmentId: String?, phone: String?, onResult: (String?) -> Unit) =
-        viewModelScope.launch {
-            try {
-                if (!repo.addEmployee(fullName, departmentId, phone)) {
-                    onResult("Name required")
-                    return@launch
-                }
-                publish()
-                onResult(null)
-            } catch (e: Exception) {
-                onResult(e.message?.ifBlank { null } ?: "Error")
-            }
-        }
-
-    fun deleteEmployee(id: String) = viewModelScope.launch {
+    /** Owner creates a supervisor account (name, email, temporary password, department). */
+    fun createSupervisor(
+        fullName: String,
+        email: String,
+        password: String,
+        departmentId: String?,
+        onResult: (String?) -> Unit,
+    ) = viewModelScope.launch {
         try {
-            repo.deleteEmployee(id)
-        } catch (_: Exception) {
+            repo.createSupervisor(fullName, email, password, departmentId)
+            publish()
+            onResult(null)
+        } catch (e: Exception) {
+            onResult(e.message?.ifBlank { null } ?: "Error")
         }
-        publish()
     }
 
     fun addDepartment(name: String, isHotPress: Boolean = false, onResult: (String?) -> Unit) = viewModelScope.launch {

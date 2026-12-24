@@ -27,7 +27,6 @@ data class LocalData(
     val pendingEntryDeletes: List<String> = emptyList(),
     val pendingProfileDeletes: List<String> = emptyList(),
     val team: List<Profile> = emptyList(),
-    val employees: List<Employee> = emptyList(),
     val language: String = "en",
     val demoSeeded: Boolean = false,
 )

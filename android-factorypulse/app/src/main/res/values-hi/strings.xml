@@ -183,4 +183,10 @@
     <string name="liquor_ammonia">लिकर अमोनिया</string>
     <string name="red_oxide">रेड ऑक्साइड</string>
     <string name="save_finalize">सेव करें और फ़ाइनल करें</string>
+    <string name="add_supervisor">सुपरवाइज़र जोड़ें</string>
+    <string name="supervisor_name">सुपरवाइज़र का नाम</string>
+    <string name="temp_password">अस्थायी पासवर्ड (कम से कम 6 अक्षर)</string>
+    <string name="supervisor_hint">सुपरवाइज़र इस ईमेल और अस्थायी पासवर्ड से साइन इन करेगा, फिर अपना पासवर्ड बदल लेगा। दोनों निजी तौर पर साझा करें।</string>
+    <string name="supervisor_created">सुपरवाइज़र खाता बन गया</string>
+    <string name="err_supervisor_fields">नाम, मान्य ईमेल और कम से कम 6 अक्षरों का पासवर्ड भरें।</string>
 </resources>

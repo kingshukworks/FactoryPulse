@@ -183,4 +183,10 @@
     <string name="liquor_ammonia">লিকর অ্যামোনিয়া</string>
     <string name="red_oxide">রেড অক্সাইড</string>
     <string name="save_finalize">সেভ করুন ও ফাইনাল করুন</string>
+    <string name="add_supervisor">সুপারভাইজার যোগ করুন</string>
+    <string name="supervisor_name">সুপারভাইজারের নাম</string>
+    <string name="temp_password">অস্থায়ী পাসওয়ার্ড (কমপক্ষে 6 অক্ষর)</string>
+    <string name="supervisor_hint">সুপারভাইজার এই ইমেল ও অস্থায়ী পাসওয়ার্ড দিয়ে সাইন ইন করবেন, তারপর নিজের পাসওয়ার্ড বদলে নেবেন। দুটোই ব্যক্তিগতভাবে দিন।</string>
+    <string name="supervisor_created">সুপারভাইজার অ্যাকাউন্ট তৈরি হয়েছে</string>
+    <string name="err_supervisor_fields">নাম, বৈধ ইমেল এবং কমপক্ষে 6 অক্ষরের পাসওয়ার্ড দিন।</string>
 </resources>
