@@ -1,0 +1,1046 @@
+package app.rork.s243685zipvgq3o24cize.ui.screens
+
+import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.outlined.Replay
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import app.rork.s243685zipvgq3o24cize.R
+import app.rork.s243685zipvgq3o24cize.data.CONSUMABLE_KEYS
+import app.rork.s243685zipvgq3o24cize.data.Lot
+import app.rork.s243685zipvgq3o24cize.data.ProductionEntry
+import app.rork.s243685zipvgq3o24cize.ui.AppViewModel
+import app.rork.s243685zipvgq3o24cize.ui.UiState
+import app.rork.s243685zipvgq3o24cize.ui.components.BigButton
+import app.rork.s243685zipvgq3o24cize.ui.components.BigNumberField
+import app.rork.s243685zipvgq3o24cize.ui.components.DemoBadge
+import app.rork.s243685zipvgq3o24cize.ui.components.EfficiencyBar
+import app.rork.s243685zipvgq3o24cize.ui.components.SectionTitle
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+
+/** 12.5 -> "12.5", 8.0 -> "8" — for size and sqft display. */
+private fun fmtD(v: Double): String =
+    if (v == v.toLong().toDouble()) v.toLong().toString() else String.format("%.2f", v)
+
+private fun nowHm(): String = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"))
+
+/** Chart item labels by consumable key. */
+private val consumableLabels = mapOf(
+    "resin" to R.string.resin,
+    "maida" to R.string.maida,
+    "gm" to R.string.gm_item,
+    "fevicol" to R.string.fevicol,
+    "melamine" to R.string.melamine,
+    "hardener" to R.string.hardener,
+    "liquor_ammonia" to R.string.liquor_ammonia,
+    "red_oxide" to R.string.red_oxide,
+)
+
+private fun lotDateTag(iso: String): String = try {
+    LocalDate.parse(iso).format(DateTimeFormatter.ofPattern("ddMM"))
+} catch (_: Exception) {
+    iso.replace("-", "")
+}
+
+/** Large labeled back control — easy to hit on the shop floor. */
+@Composable
+private fun BackBar(title: String, subtitle: String?, onBack: () -> Unit, badge: @Composable (() -> Unit)? = null) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 12.dp, end = 16.dp, top = 12.dp),
+    ) {
+        Surface(
+            onClick = onBack,
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.surfaceVariant,
+            modifier = Modifier.height(48.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(horizontal = 14.dp),
+            ) {
+                Icon(Icons.Filled.ArrowBack, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    stringResource(R.string.back),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1)
+            subtitle?.let {
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+            }
+        }
+        badge?.invoke()
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun NewEntryScreen(state: UiState, viewModel: AppViewModel, onDone: (String?) -> Unit) {
+    val context = LocalContext.current
+    val allowedDepts = state.allowedDepartments
+    var selectedDate by rememberSaveable { mutableStateOf(LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE)) }
+    var deptId by rememberSaveable { mutableStateOf("") }
+    var target by rememberSaveable { mutableIntStateOf(0) }
+    var downtime by rememberSaveable { mutableIntStateOf(0) }
+    var notes by rememberSaveable { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    // Supervisors assigned to one department start with it preselected.
+    if (deptId.isEmpty() && allowedDepts.size == 1) deptId = allowedDepts.first().id
+
+    fun save() {
+        if (deptId.isEmpty()) {
+            error = context.getString(R.string.err_required)
+            return
+        }
+        if (selectedDate > LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE)) {
+            error = context.getString(R.string.err_future_date)
+            return
+        }
+        viewModel.saveEntry(
+            departmentId = deptId,
+            entryDate = selectedDate,
+            targetQty = target,
+            downtimeMinutes = downtime,
+            notes = notes,
+        ) { err, offline, clientId ->
+            if (err != null) {
+                error = err
+            } else {
+                Toast.makeText(
+                    context,
+                    context.getString(if (offline) R.string.err_offline_saved else R.string.entry_saved),
+                    Toast.LENGTH_LONG,
+                ).show()
+                onDone(clientId)
+            }
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .verticalScroll(rememberScrollState())
+            .imePadding()
+            .padding(bottom = 32.dp),
+    ) {
+        BackBar(
+            title = stringResource(R.string.new_entry),
+            subtitle = state.factory?.name,
+            onBack = { onDone(null) },
+        )
+
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            if (state.isManager) {
+                DateNavRow(
+                    date = LocalDate.parse(selectedDate),
+                    onDateChange = { selectedDate = it.format(DateTimeFormatter.ISO_LOCAL_DATE) },
+                )
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        stringResource(R.string.entry_date),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        displayDate(LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE)),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        stringResource(R.string.today_only_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            Column {
+                Text(
+                    stringResource(R.string.select_department),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(8.dp))
+                if (allowedDepts.isEmpty()) {
+                    Text(
+                        if (state.departments.isEmpty()) stringResource(R.string.no_departments)
+                        else stringResource(R.string.no_assigned_department),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                } else {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        allowedDepts.forEach { dept ->
+                            FilterChip(
+                                selected = deptId == dept.id,
+                                onClick = { deptId = dept.id },
+                                label = {
+                                    Text(
+                                        dept.name,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                },
+                                modifier = Modifier.height(44.dp),
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                                ),
+                            )
+                        }
+                    }
+                }
+            }
+
+            BigNumberField(stringResource(R.string.target_qty), target, onChange = { target = it })
+            BigNumberField(stringResource(R.string.downtime_minutes), downtime, onChange = { downtime = it })
+
+            OutlinedTextField(
+                value = notes,
+                onValueChange = { notes = it },
+                label = { Text(stringResource(R.string.notes)) },
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.medium,
+                minLines = 2,
+            )
+
+            Text(
+                stringResource(R.string.plan_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            error?.let {
+                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+            }
+
+            BigButton(
+                text = stringResource(R.string.save_entry),
+                onClick = { save() },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+
+// ---------- Entry detail: lots, plan edits, finalize, delete ----------
+
+@Composable
+fun EntryDetailScreen(state: UiState, viewModel: AppViewModel, entryClientId: String, onDone: () -> Unit) {
+    val context = LocalContext.current
+    val entry = state.entries.firstOrNull { it.clientId == entryClientId }
+    if (entry == null) {
+        LaunchedEffect(Unit) { onDone() }
+        Column {}
+        return
+    }
+
+    val canEdit = state.canEditEntry(entry)
+    val canReopen = state.canReopenEntry(entry)
+    val canDelete = state.canDeleteEntry(entry)
+    val dept = state.departments.firstOrNull { it.id == entry.departmentId }
+    val deptName = dept?.name ?: ""
+    val isHotPress = dept?.isHotPress == true
+    val lots = state.lotsFor(entry)
+
+    var showLotForm by remember { mutableStateOf(false) }
+    var editingLot by remember { mutableStateOf<Lot?>(null) }
+    var showFinalizeConfirm by remember { mutableStateOf(false) }
+    var showDeleteConfirm by remember { mutableStateOf(false) }
+    var showChart by remember { mutableStateOf(false) }
+    var chartFinalize by remember { mutableStateOf(false) }
+
+    fun toast(res: Int) = Toast.makeText(context, context.getString(res), Toast.LENGTH_LONG).show()
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .verticalScroll(rememberScrollState())
+            .imePadding()
+            .padding(bottom = 32.dp),
+    ) {
+        BackBar(
+            title = deptName.ifEmpty { stringResource(R.string.entry_details) },
+            subtitle = displayDate(entry.entryDate),
+            onBack = onDone,
+            badge = { StatusBadge(isFinalized = !entry.isOpen) },
+        )
+
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            if (!entry.isOpen) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(
+                        Icons.Filled.Lock,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        stringResource(R.string.shift_finalized_msg),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            } else if (!canEdit) {
+                Text(
+                    stringResource(R.string.view_only),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            ProgressCard(entry, lots.size)
+
+            PlanSection(state, viewModel, entry, canEdit)
+
+            if (isHotPress) {
+                ConsumablesChartCard(
+                    entry = entry,
+                    canEdit = canEdit,
+                    onEdit = { chartFinalize = false; showChart = true },
+                )
+            }
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SectionTitle(stringResource(R.string.lots))
+                Spacer(Modifier.weight(1f))
+                if (entry.isDemo) DemoBadge()
+            }
+            if (lots.isEmpty()) {
+                Text(
+                    stringResource(R.string.no_lots),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                lots.forEach { lot ->
+                    LotRow(
+                        lot = lot,
+                        isHotPress = isHotPress,
+                        editable = canEdit,
+                        isPending = lot.clientId in state.pendingLotIds,
+                        onEdit = { editingLot = lot; showLotForm = true },
+                        onDelete = {
+                            viewModel.deleteLot(lot.clientId)
+                            toast(R.string.lot_deleted)
+                        },
+                    )
+                }
+            }
+            if (canEdit) {
+                BigButton(
+                    text = stringResource(R.string.add_lot),
+                    onClick = { editingLot = null; showLotForm = true },
+                    icon = Icons.Filled.Add,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+
+            if (canEdit) {
+                BigButton(
+                    text = stringResource(R.string.finalize_shift),
+                    onClick = {
+                        if (isHotPress) {
+                            chartFinalize = true
+                            showChart = true
+                        } else {
+                            showFinalizeConfirm = true
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            if (canReopen) {
+                BigButton(
+                    text = stringResource(R.string.reopen),
+                    onClick = {
+                        viewModel.setEntryFinalized(entry.clientId, false) { err ->
+                            if (err == null) toast(R.string.entry_saved) else Toast.makeText(context, err, Toast.LENGTH_LONG).show()
+                        }
+                    },
+                    icon = Icons.Outlined.Replay,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            if (canDelete) {
+                BigButton(
+                    text = stringResource(R.string.delete_entry),
+                    onClick = { showDeleteConfirm = true },
+                    icon = Icons.Filled.Delete,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+    }
+
+    if (showLotForm) {
+        LotFormCard(
+            entry = entry,
+            isHotPress = isHotPress,
+            editing = editingLot,
+            nextLotNumber = "LOT-${lotDateTag(entry.entryDate)}-${lots.size + 1}",
+            viewModel = viewModel,
+            onClose = { showLotForm = false },
+            onSaved = {
+                showLotForm = false
+                toast(R.string.lot_saved)
+            },
+        )
+    }
+
+    if (showChart) {
+        ConsumablesChartDialog(
+            entry = entry,
+            viewModel = viewModel,
+            finalizeAfter = chartFinalize,
+            onDismiss = { showChart = false },
+        )
+    }
+
+    if (showFinalizeConfirm) {
+        AlertDialog(
+            onDismissRequest = { showFinalizeConfirm = false },
+            title = { Text(stringResource(R.string.finalize_confirm_title), fontWeight = FontWeight.Bold) },
+            text = { Text(stringResource(R.string.finalize_confirm_msg)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showFinalizeConfirm = false
+                    viewModel.setEntryFinalized(entry.clientId, true) { err ->
+                        if (err == null) toast(R.string.shift_finalized_toast) else Toast.makeText(context, err, Toast.LENGTH_LONG).show()
+                    }
+                }) {
+                    Text(stringResource(R.string.finalize_shift), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showFinalizeConfirm = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
+    }
+
+    if (showDeleteConfirm) {
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirm = false },
+            title = { Text(stringResource(R.string.delete_entry), fontWeight = FontWeight.Bold) },
+            text = { Text(stringResource(R.string.delete_entry_confirm)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDeleteConfirm = false
+                    viewModel.deleteEntry(entry.clientId) { err ->
+                        if (err == null) {
+                            toast(R.string.entry_deleted)
+                            onDone()
+                        } else {
+                            Toast.makeText(context, err, Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }) {
+                    Text(stringResource(R.string.delete_entry), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteConfirm = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun StatusBadge(isFinalized: Boolean) {
+    val bg = if (isFinalized) Color(0xFF2E7D32) else Color(0xFFC77700)
+    Card(
+        shape = MaterialTheme.shapes.small,
+        colors = CardDefaults.cardColors(containerColor = bg.copy(alpha = 0.14f)),
+    ) {
+        Text(
+            stringResource(if (isFinalized) R.string.status_finalized else R.string.status_open),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            color = bg,
+        )
+    }
+}
+
+@Composable
+private fun ProgressCard(entry: ProductionEntry, lotCount: Int) {
+    Card(
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(20.dp)) {
+            Text(
+                stringResource(R.string.progress),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f),
+            )
+            Spacer(Modifier.height(6.dp))
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(
+                    "${entry.producedQty}",
+                    style = MaterialTheme.typography.displayLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimary,
+                )
+                Text(
+                    " / ${entry.targetQty}",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f),
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            EfficiencyBar(entry.efficiency, Modifier.fillMaxWidth())
+            Spacer(Modifier.height(10.dp))
+            Text(
+                "${entry.efficiency}% ${stringResource(R.string.efficiency)}" +
+                    "  ·  ${stringResource(R.string.good_output)} ${entry.goodQty}" +
+                    "  ·  ${stringResource(R.string.rejections)} ${entry.rejectedQty}" +
+                    "  ·  ${stringResource(R.string.pending)} ${entry.pendingQty}" +
+                    "  ·  ${stringResource(R.string.lots)} $lotCount",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.9f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun PlanSection(state: UiState, viewModel: AppViewModel, entry: ProductionEntry, canEdit: Boolean) {
+    var editingPlan by remember(entry.clientId) { mutableStateOf(false) }
+    var target by remember(entry.clientId, entry.targetQty) { mutableIntStateOf(entry.targetQty) }
+    var downtime by remember(entry.clientId, entry.downtimeMinutes) { mutableIntStateOf(entry.downtimeMinutes) }
+    var notes by remember(entry.clientId, entry.notes) { mutableStateOf(entry.notes ?: "") }
+    val context = LocalContext.current
+
+    Card(
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(R.string.plan_details),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
+                )
+                if (canEdit && !editingPlan) {
+                    TextButton(onClick = { editingPlan = true }) {
+                        Icon(Icons.Filled.Edit, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            stringResource(R.string.edit_plan),
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
+            }
+            if (editingPlan) {
+                BigNumberField(stringResource(R.string.target_qty), target, onChange = { target = it })
+                BigNumberField(stringResource(R.string.downtime_minutes), downtime, onChange = { downtime = it })
+                OutlinedTextField(
+                    value = notes,
+                    onValueChange = { notes = it },
+                    label = { Text(stringResource(R.string.notes)) },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.medium,
+                    minLines = 2,
+                )
+                BigButton(
+                    text = stringResource(R.string.save_plan),
+                    onClick = {
+                        viewModel.updateEntryPlan(entry.clientId, target, downtime, notes) { err ->
+                            if (err == null) editingPlan = false
+                            else Toast.makeText(context, err, Toast.LENGTH_LONG).show()
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            } else {
+                Text(
+                    "${stringResource(R.string.target)}: ${entry.targetQty}" +
+                        "   ·   ${stringResource(R.string.downtime)}: ${entry.downtimeMinutes}m",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                entry.notes?.let {
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LotRow(
+    lot: Lot,
+    isHotPress: Boolean,
+    editable: Boolean,
+    isPending: Boolean,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    Card(
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    lot.lotNumber.ifEmpty { "—" },
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
+                )
+                if (isPending) {
+                    Text(
+                        stringResource(R.string.pending_sync),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.tertiary,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                if (editable) {
+                    TextButton(onClick = onEdit, modifier = Modifier.height(40.dp)) {
+                        Icon(Icons.Filled.Edit, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    }
+                    TextButton(onClick = onDelete, modifier = Modifier.height(40.dp)) {
+                        Icon(Icons.Filled.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
+            Text(
+                "${stringResource(R.string.items_in_lot)} ${lot.totalQty}" +
+                    "  ·  ${stringResource(R.string.good_output)} ${lot.goodQty}" +
+                    "  ·  ${stringResource(R.string.rejections)} ${lot.rejectedQty}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            lot.rejectionReason?.let {
+                Text(
+                    "${stringResource(R.string.rejection_reason)}: $it",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+            if (isHotPress && lot.sizeLength != null) {
+                val size = if (lot.sizeWidth != null) "${fmtD(lot.sizeLength)} x ${fmtD(lot.sizeWidth)} ft" else "${fmtD(lot.sizeLength)} ft"
+                val sqft = lot.sqft?.let { "  ·  ${stringResource(R.string.sqft_label)} ${fmtD(it)}" } ?: ""
+                Text(
+                    "${stringResource(R.string.size_ft)} $size  ·  ${stringResource(R.string.thickness_mm)} ${lot.thicknessMm ?: "—"}  ·  ${stringResource(R.string.ply_label)} ${lot.ply ?: "—"}  ·  ${lot.totalQty} ${stringResource(R.string.pcs)}$sqft",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                val details = listOfNotNull(
+                    lot.pressure?.let { "${stringResource(R.string.pressure)} $it" },
+                    lot.temperature?.let { "${stringResource(R.string.temperature)} $it" },
+                    lot.inTime?.let { "In $it" },
+                    lot.outTime?.let { "Out $it" },
+                ).joinToString("  ·  ")
+                if (details.isNotEmpty()) {
+                    Text(details, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                lot.productName?.let {
+                    Text(
+                        "${stringResource(R.string.product_name)}: $it",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LotFormCard(
+    entry: ProductionEntry,
+    isHotPress: Boolean,
+    editing: Lot?,
+    nextLotNumber: String,
+    viewModel: AppViewModel,
+    onClose: () -> Unit,
+    onSaved: () -> Unit,
+) {
+    val context = LocalContext.current
+    var lotNo by remember(editing?.clientId) { mutableStateOf(editing?.lotNumber ?: nextLotNumber) }
+    var items by remember(editing?.clientId) { mutableIntStateOf(editing?.totalQty ?: if (isHotPress) 12 else 0) }
+    var rejected by remember(editing?.clientId) { mutableIntStateOf(editing?.rejectedQty ?: 0) }
+    var reason by remember(editing?.clientId) { mutableStateOf(editing?.rejectionReason ?: "") }
+    var lengthFt by remember(editing?.clientId) { mutableStateOf(editing?.sizeLength?.let { fmtD(it) } ?: "") }
+    var widthFt by remember(editing?.clientId) { mutableStateOf(editing?.sizeWidth?.let { fmtD(it) } ?: "") }
+    var thickness by remember(editing?.clientId) { mutableStateOf(editing?.thicknessMm?.toString() ?: "") }
+    var ply by remember(editing?.clientId) { mutableStateOf(editing?.ply ?: "") }
+    var pressure by remember(editing?.clientId) { mutableStateOf(editing?.pressure ?: "") }
+    var temperature by remember(editing?.clientId) { mutableStateOf(editing?.temperature ?: "") }
+    var inTime by remember(editing?.clientId) { mutableStateOf(editing?.inTime ?: "") }
+    var outTime by remember(editing?.clientId) { mutableStateOf(editing?.outTime ?: "") }
+    var productName by remember(editing?.clientId) { mutableStateOf(editing?.productName ?: "") }
+    var glueLine by remember(editing?.clientId) { mutableStateOf(editing?.glueLine ?: "") }
+    var naValue by remember(editing?.clientId) { mutableStateOf(editing?.naValue ?: "") }
+    var error by remember { mutableStateOf<String?>(null) }
+    val good = (items - rejected).coerceAtLeast(0)
+
+    Card(
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Text(
+                stringResource(if (editing == null) R.string.add_lot else R.string.edit_lot),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+            )
+            OutlinedTextField(
+                value = lotNo,
+                onValueChange = { lotNo = it },
+                label = { Text(stringResource(R.string.lot_number)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.medium,
+            )
+            if (isHotPress) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    HpField(stringResource(R.string.length_ft), lengthFt, { lengthFt = it }, Modifier.weight(1f), number = true)
+                    HpField(stringResource(R.string.width_ft), widthFt, { widthFt = it }, Modifier.weight(1f), number = true)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    HpField(stringResource(R.string.thickness_mm), thickness, { thickness = it }, Modifier.weight(1f), number = true)
+                    HpField(stringResource(R.string.ply_label), ply, { ply = it }, Modifier.weight(1f), number = true)
+                }
+            }
+            BigNumberField(stringResource(R.string.items_in_lot), items, onChange = { items = it })
+            if (isHotPress) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    HpField(stringResource(R.string.pressure), pressure, { pressure = it }, Modifier.weight(1f))
+                    HpField(stringResource(R.string.temperature), temperature, { temperature = it }, Modifier.weight(1f))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    HpField(stringResource(R.string.in_time), inTime, { inTime = it }, Modifier.weight(1f))
+                    TextButton(onClick = { inTime = nowHm() }, modifier = Modifier.height(56.dp)) { Text(stringResource(R.string.now_btn)) }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    HpField(stringResource(R.string.out_time), outTime, { outTime = it }, Modifier.weight(1f))
+                    TextButton(onClick = { outTime = nowHm() }, modifier = Modifier.height(56.dp)) { Text(stringResource(R.string.now_btn)) }
+                }
+                HpField(stringResource(R.string.product_name), productName, { productName = it }, Modifier.fillMaxWidth())
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    HpField(stringResource(R.string.glue_line), glueLine, { glueLine = it }, Modifier.weight(1f))
+                    HpField(stringResource(R.string.na_field), naValue, { naValue = it }, Modifier.weight(1f))
+                }
+                val sqftPreview = lengthFt.toDoubleOrNull()?.let { l ->
+                    widthFt.toDoubleOrNull()?.let { w -> l * w * items }
+                }
+                if (sqftPreview != null && sqftPreview > 0) {
+                    Text(
+                        "${stringResource(R.string.sqft_label)}: ${fmtD(sqftPreview)}",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
+            BigNumberField(stringResource(R.string.rejected_qty), rejected, onChange = { rejected = it })
+            Text(
+                "${stringResource(R.string.good_output)}: $good",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            OutlinedTextField(
+                value = reason,
+                onValueChange = { reason = it },
+                label = { Text(stringResource(R.string.rejection_reason_optional)) },
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.medium,
+                minLines = 1,
+            )
+            error?.let {
+                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                BigButton(
+                    text = stringResource(R.string.save_entry),
+                    onClick = {
+                        if (items < 1) {
+                            error = context.getString(R.string.err_lot_items)
+                        } else {
+                            val rej = rejected.coerceIn(0, items)
+                            val len = lengthFt.toDoubleOrNull()
+                        val wid = widthFt.toDoubleOrNull()
+                        val thick = thickness.toIntOrNull()
+                        if (editing == null) {
+                                viewModel.addLot(
+                                    entry.clientId, lotNo, items, rej, reason,
+                                    len, wid, thick, ply, pressure, temperature,
+                                    inTime, outTime, productName, glueLine, naValue,
+                                ) { err ->
+                                    if (err == null) onSaved() else error = err
+                                }
+                            } else {
+                                viewModel.updateLot(
+                                    editing.clientId, lotNo, items, rej, reason,
+                                    len, wid, thick, ply, pressure, temperature,
+                                    inTime, outTime, productName, glueLine, naValue,
+                                ) { err ->
+                                    if (err == null) onSaved() else error = err
+                                }
+                            }
+                        }
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(
+                    onClick = onClose,
+                    modifier = Modifier.height(60.dp),
+                ) {
+                    Text(stringResource(R.string.cancel), fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+    }
+}
+
+/** Small labeled single-line field used in the Hot Press lot form. */
+@Composable
+private fun HpField(
+    label: String,
+    value: String,
+    onChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    number: Boolean = false,
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onChange,
+        label = { Text(label) },
+        singleLine = true,
+        modifier = modifier,
+        shape = MaterialTheme.shapes.medium,
+        keyboardOptions = KeyboardOptions(keyboardType = if (number) KeyboardType.Number else KeyboardType.Text),
+    )
+}
+
+/** End-of-shift consumables chart summary for a Hot Press entry. */
+@Composable
+private fun ConsumablesChartCard(entry: ProductionEntry, canEdit: Boolean, onEdit: () -> Unit) {
+    Card(
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(R.string.production_chart),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
+                )
+                if (canEdit) {
+                    TextButton(onClick = onEdit, modifier = Modifier.height(40.dp)) {
+                        Text(stringResource(R.string.edit_chart), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+            if (entry.consumables.isEmpty()) {
+                Text(
+                    stringResource(R.string.chart_not_filled),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                CONSUMABLE_KEYS.forEach { key ->
+                    val value = entry.consumables[key] ?: return@forEach
+                    Row(Modifier.fillMaxWidth()) {
+                        Text(
+                            stringResource(consumableLabels[key]!!),
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            value,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Consumables entry dialog; with finalizeAfter it saves the chart and locks the shift. */
+@Composable
+private fun ConsumablesChartDialog(
+    entry: ProductionEntry,
+    viewModel: AppViewModel,
+    finalizeAfter: Boolean,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    var values by remember { mutableStateOf(CONSUMABLE_KEYS.associateWith { entry.consumables[it] ?: "" }) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.production_chart), fontWeight = FontWeight.Bold) },
+        text = {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    stringResource(R.string.chart_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                CONSUMABLE_KEYS.forEach { key ->
+                    OutlinedTextField(
+                        value = values[key] ?: "",
+                        onValueChange = { v -> values = values + (key to v) },
+                        label = { Text(stringResource(consumableLabels[key]!!)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.medium,
+                    )
+                }
+                error?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val cleaned = values.filterValues { it.isNotBlank() }
+                viewModel.saveConsumables(entry.clientId, cleaned) { err ->
+                    if (err == null) {
+                        if (finalizeAfter) {
+                            viewModel.setEntryFinalized(entry.clientId, true) { e2 ->
+                                onDismiss()
+                                if (e2 == null) {
+                                    Toast.makeText(context, context.getString(R.string.shift_finalized_toast), Toast.LENGTH_LONG).show()
+                                } else {
+                                    Toast.makeText(context, e2, Toast.LENGTH_LONG).show()
+                                }
+                            }
+                        } else {
+                            onDismiss()
+                            Toast.makeText(context, context.getString(R.string.entry_saved), Toast.LENGTH_LONG).show()
+                        }
+                    } else {
+                        error = err
+                    }
+                }
+            }) {
+                Text(
+                    stringResource(if (finalizeAfter) R.string.save_finalize else R.string.save_entry),
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+        },
+    )
+}

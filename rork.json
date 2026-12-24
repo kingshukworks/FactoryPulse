@@ -1,0 +1,10 @@
+{
+  "apps": [
+    {
+      "name": "FactoryPulse",
+      "path": "android-factorypulse",
+      "framework": "kotlin"
+    }
+  ],
+  "$schema": "https://rork.com/schema/rork.json"
+}
