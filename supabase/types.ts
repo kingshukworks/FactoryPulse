@@ -262,6 +262,7 @@ export type Database = {
           na_value: string | null
           pcs: number
           product_name: string | null
+          rejected_pcs: number
           size_length: number | null
           size_width: number | null
           thickness_mm: number | null
@@ -279,6 +280,7 @@ export type Database = {
           na_value?: string | null
           pcs?: number
           product_name?: string | null
+          rejected_pcs?: number
           size_length?: number | null
           size_width?: number | null
           thickness_mm?: number | null
@@ -295,6 +297,7 @@ export type Database = {
           na_value?: string | null
           pcs?: number
           product_name?: string | null
+          rejected_pcs?: number
           size_length?: number | null
           size_width?: number | null
           thickness_mm?: number | null

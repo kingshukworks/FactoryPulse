@@ -197,4 +197,6 @@
     <string name="item_deleted">Item deleted</string>
     <string name="sl_no">Sl. No</string>
     <string name="err_pcs">Enter a valid number of pieces</string>
+    <string name="rejected_pcs">Rejected pcs</string>
+    <string name="err_rejected_range">Rejected pcs cannot be more than total pcs</string>
 </resources>

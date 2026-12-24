@@ -197,4 +197,6 @@
     <string name="item_deleted">आइटम हटा दिया गया</string>
     <string name="sl_no">क्र. सं.</string>
     <string name="err_pcs">पीस की सही संख्या भरें</string>
+    <string name="rejected_pcs">रिजेक्टेड पीस</string>
+    <string name="err_rejected_range">रिजेक्टेड पीस कुल पीस से ज़्यादा नहीं हो सकते</string>
 </resources>

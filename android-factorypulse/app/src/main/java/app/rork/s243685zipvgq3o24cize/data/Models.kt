@@ -120,6 +120,7 @@ data class ProductionItem(
     @SerialName("size_width") val sizeWidth: Double? = null,
     @SerialName("thickness_mm") val thicknessMm: Int? = null,
     val pcs: Int = 0,
+    @SerialName("rejected_pcs") val rejectedPcs: Int = 0,
     @SerialName("glue_line") val glueLine: String? = null,
     @SerialName("na_value") val naValue: String? = null,
     @SerialName("product_name") val productName: String? = null,

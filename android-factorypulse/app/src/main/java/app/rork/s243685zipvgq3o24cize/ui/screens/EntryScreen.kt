@@ -995,6 +995,7 @@ private fun ProductionItemsSection(
                         if (size.isNotEmpty()) "${stringResource(R.string.size_ft)} $size" else null,
                         item.thicknessMm?.let { "${stringResource(R.string.thickness_mm)} $it" },
                         "${stringResource(R.string.pcs)} ${item.pcs}",
+                        if (item.rejectedPcs > 0) "${stringResource(R.string.rejected_pcs)} ${item.rejectedPcs}" else null,
                         item.sqft?.let { "${stringResource(R.string.sqft_label)} ${fmtD(it)}" },
                     ).joinToString("  ·  ")
                     if (details.isNotEmpty()) {
@@ -1036,6 +1037,7 @@ private fun ItemFormCard(
     var widthFt by remember(editing?.clientId) { mutableStateOf(editing?.sizeWidth?.let { fmtD(it) } ?: "") }
     var thickness by remember(editing?.clientId) { mutableStateOf(editing?.thicknessMm?.toString() ?: "") }
     var pcs by remember(editing?.clientId) { mutableStateOf(editing?.pcs?.toString() ?: "") }
+    var rejected by remember(editing?.clientId) { mutableStateOf(editing?.rejectedPcs?.let { if (it == 0) "" else it.toString() } ?: "") }
     var glueLine by remember(editing?.clientId) { mutableStateOf(editing?.glueLine ?: "") }
     var naValue by remember(editing?.clientId) { mutableStateOf(editing?.naValue ?: "") }
     var productName by remember(editing?.clientId) { mutableStateOf(editing?.productName ?: "") }
@@ -1078,6 +1080,7 @@ private fun ItemFormCard(
                     HpField(stringResource(R.string.thickness_mm), thickness, { thickness = it }, Modifier.weight(1f), number = true)
                     HpField(stringResource(R.string.pcs), pcs, { pcs = it }, Modifier.weight(1f), number = true)
                 }
+                HpField(stringResource(R.string.rejected_pcs), rejected, { rejected = it }, Modifier.fillMaxWidth(), number = true)
                 if (sqftPreview != null && sqftPreview > 0) {
                     Text(
                         "${stringResource(R.string.sqft_label)}: ${fmtD(sqftPreview)}",
@@ -1097,18 +1100,21 @@ private fun ItemFormCard(
                 text = stringResource(R.string.save_entry),
                 onClick = {
                     val pcsVal = pcs.toIntOrNull()
+                    val rejVal = rejected.toIntOrNull() ?: 0
                     if (pcsVal == null || pcsVal < 0) {
                         error = context.getString(R.string.err_pcs)
+                    } else if (rejVal < 0 || rejVal > pcsVal) {
+                        error = context.getString(R.string.err_rejected_range)
                     } else {
                         val sl = lengthFt.toDoubleOrNull()
                         val sw = widthFt.toDoubleOrNull()
                         val th = thickness.toIntOrNull()
                         if (editing == null) {
-                            viewModel.addItem(entryClientId, sl, sw, th, pcsVal, glueLine, naValue, productName) { err2 ->
+                            viewModel.addItem(entryClientId, sl, sw, th, pcsVal, rejVal, glueLine, naValue, productName) { err2 ->
                                 if (err2 == null) onSaved() else error = err2
                             }
                         } else {
-                            viewModel.updateItem(editing.clientId, sl, sw, th, pcsVal, glueLine, naValue, productName) { err2 ->
+                            viewModel.updateItem(editing.clientId, sl, sw, th, pcsVal, rejVal, glueLine, naValue, productName) { err2 ->
                                 if (err2 == null) onSaved() else error = err2
                             }
                         }

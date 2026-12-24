@@ -340,13 +340,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         sizeWidth: Double?,
         thicknessMm: Int?,
         pcs: Int,
+        rejectedPcs: Int,
         glueLine: String?,
         naValue: String?,
         productName: String?,
         onResult: (String?) -> Unit,
     ) = viewModelScope.launch {
         try {
-            repo.addItem(entryClientId, sizeLength, sizeWidth, thicknessMm, pcs, glueLine, naValue, productName)
+            repo.addItem(entryClientId, sizeLength, sizeWidth, thicknessMm, pcs, rejectedPcs, glueLine, naValue, productName)
         } catch (e: Exception) {
             onResult(e.message ?: "Error")
             return@launch
@@ -361,13 +362,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         sizeWidth: Double?,
         thicknessMm: Int?,
         pcs: Int,
+        rejectedPcs: Int,
         glueLine: String?,
         naValue: String?,
         productName: String?,
         onResult: (String?) -> Unit,
     ) = viewModelScope.launch {
         try {
-            repo.updateItem(itemClientId, sizeLength, sizeWidth, thicknessMm, pcs, glueLine, naValue, productName)
+            repo.updateItem(itemClientId, sizeLength, sizeWidth, thicknessMm, pcs, rejectedPcs, glueLine, naValue, productName)
         } catch (e: Exception) {
             onResult(e.message ?: "Error")
             return@launch
@@ -557,14 +559,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             blocks.add(PdfExporter.Block.Heading("HOT PRESS PRODUCTION - $dept / ${e.entryDate}"))
             blocks.add(
                 PdfExporter.Block.Table(
-                    headers = listOf("Sl. No", "Size", "Thickness", "Pcs", "Sqft", "Glue Line", "N.A", "Product Name"),
-                    widths = floatArrayOf(50f, 82f, 60f, 42f, 60f, 68f, 50f, 91f),
+                    headers = listOf("Sl. No", "Size", "Thickness", "Pcs", "Rej", "Sqft", "Glue Line", "N.A", "Product Name"),
+                    widths = floatArrayOf(48f, 78f, 56f, 40f, 40f, 56f, 64f, 46f, 75f),
                     rows = _state.value.itemsFor(e).mapIndexed { idx, item ->
                         listOf(
                             (idx + 1).toString(),
                             if (item.sizeLength != null && item.sizeWidth != null) "${fmtD(item.sizeLength)} x ${fmtD(item.sizeWidth)} ft" else "",
                             item.thicknessMm?.let { "$it mm" } ?: "",
                             item.pcs.toString(),
+                            item.rejectedPcs.toString(),
                             item.sqft?.let { fmtD(it) } ?: "",
                             item.glueLine ?: "",
                             item.naValue ?: "",

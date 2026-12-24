@@ -197,4 +197,6 @@
     <string name="item_deleted">আইটেম মুছে ফেলা হয়েছে</string>
     <string name="sl_no">ক্র. সং.</string>
     <string name="err_pcs">পিসের সঠিক সংখ্যা দিন</string>
+    <string name="rejected_pcs">রিজেক্টেড পিস</string>
+    <string name="err_rejected_range">রিজেক্টেড পিস মোট পিসের বেশি হতে পারে না</string>
 </resources>

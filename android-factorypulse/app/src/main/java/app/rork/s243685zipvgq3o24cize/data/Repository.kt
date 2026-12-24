@@ -84,6 +84,7 @@ private fun itemPayload(i: ProductionItem): JsonObject = buildJsonObject {
     put("size_width", i.sizeWidth)
     put("thickness_mm", i.thicknessMm)
     put("pcs", i.pcs)
+    put("rejected_pcs", i.rejectedPcs)
     put("glue_line", i.glueLine)
     put("na_value", i.naValue)
     put("product_name", i.productName)
@@ -700,6 +701,7 @@ class Repository(private val store: LocalStore, private val api: SupabaseApi) {
         sizeWidth: Double?,
         thicknessMm: Int?,
         pcs: Int,
+        rejectedPcs: Int,
         glueLine: String?,
         naValue: String?,
         productName: String?,
@@ -714,6 +716,7 @@ class Repository(private val store: LocalStore, private val api: SupabaseApi) {
             sizeWidth = sizeWidth,
             thicknessMm = thicknessMm,
             pcs = pcs.coerceAtLeast(0),
+            rejectedPcs = rejectedPcs.coerceIn(0, pcs.coerceAtLeast(0)),
             glueLine = glueLine?.trim()?.takeIf { it.isNotEmpty() },
             naValue = naValue?.trim()?.takeIf { it.isNotEmpty() },
             productName = productName?.trim()?.takeIf { it.isNotEmpty() },
@@ -731,6 +734,7 @@ class Repository(private val store: LocalStore, private val api: SupabaseApi) {
         sizeWidth: Double?,
         thicknessMm: Int?,
         pcs: Int,
+        rejectedPcs: Int,
         glueLine: String?,
         naValue: String?,
         productName: String?,
@@ -741,6 +745,7 @@ class Repository(private val store: LocalStore, private val api: SupabaseApi) {
             sizeWidth = sizeWidth,
             thicknessMm = thicknessMm,
             pcs = pcs.coerceAtLeast(0),
+            rejectedPcs = rejectedPcs.coerceIn(0, pcs.coerceAtLeast(0)),
             glueLine = glueLine?.trim()?.takeIf { it.isNotEmpty() },
             naValue = naValue?.trim()?.takeIf { it.isNotEmpty() },
             productName = productName?.trim()?.takeIf { it.isNotEmpty() },
