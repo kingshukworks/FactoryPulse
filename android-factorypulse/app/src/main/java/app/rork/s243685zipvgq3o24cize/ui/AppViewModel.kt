@@ -8,8 +8,11 @@ import app.rork.s243685zipvgq3o24cize.Config
 import app.rork.s243685zipvgq3o24cize.data.CONSUMABLE_ENGLISH
 import app.rork.s243685zipvgq3o24cize.data.CONSUMABLE_KEYS
 import app.rork.s243685zipvgq3o24cize.data.Department
+import app.rork.s243685zipvgq3o24cize.data.FinalStockLine
 import app.rork.s243685zipvgq3o24cize.data.Factory
+import app.rork.s243685zipvgq3o24cize.data.FinishingBatch
 import app.rork.s243685zipvgq3o24cize.data.LocalStore
+import app.rork.s243685zipvgq3o24cize.data.StockLine
 import app.rork.s243685zipvgq3o24cize.data.Lot
 import app.rork.s243685zipvgq3o24cize.data.Profile
 import app.rork.s243685zipvgq3o24cize.data.ProductionEntry
@@ -36,10 +39,12 @@ data class UiState(
     val entries: List<ProductionEntry> = emptyList(),
     val lots: List<Lot> = emptyList(),
     val items: List<ProductionItem> = emptyList(),
+    val batches: List<FinishingBatch> = emptyList(),
     val team: List<Profile> = emptyList(),
     val pendingIds: Set<String> = emptySet(),
     val pendingLotIds: Set<String> = emptySet(),
     val pendingItemIds: Set<String> = emptySet(),
+    val pendingBatchIds: Set<String> = emptySet(),
     val language: String = "en",
 ) {
     val hasDemoData: Boolean get() = entries.any { it.isDemo } || departments.any { it.isDemo }
@@ -76,6 +81,53 @@ data class UiState(
     fun itemsFor(entry: ProductionEntry): List<ProductionItem> =
         items.filter { it.entryId == entry.id }
             .sortedWith(compareBy<ProductionItem> { it.createdAt ?: "9999" }.thenBy { it.clientId })
+
+    /** Finishing pulls + check reports for an entry, in order. */
+    fun batchesFor(entry: ProductionEntry): List<FinishingBatch> =
+        batches.filter { it.entryId == entry.id }
+            .sortedWith(compareBy<FinishingBatch> { it.createdAt ?: "9999" }.thenBy { it.clientId })
+
+    /** Hot Press stock: produced pcs (end-of-day items) minus pcs pulled into Finishing. */
+    fun hpStock(): List<StockLine> {
+        val hpEntryIds = entries.filter { isHotPressEntry(it) }.map { it.id }.toSet()
+        data class Key(val p: String, val t: Int?, val l: Double?, val w: Double?, val d: String)
+        val produced = mutableMapOf<Key, Int>()
+        items.filter { it.entryId in hpEntryIds }.forEach { i ->
+            val e = entries.firstOrNull { it.id == i.entryId } ?: return@forEach
+            val key = Key(i.productName?.trim()?.lowercase() ?: "", i.thicknessMm, i.sizeLength, i.sizeWidth, e.entryDate)
+            produced[key] = (produced[key] ?: 0) + i.pcs
+        }
+        val pulled = mutableMapOf<Key, Int>()
+        batches.forEach { b ->
+            val key = Key(b.productName.trim().lowercase(), b.thicknessMm, b.sizeLength, b.sizeWidth, b.productionDate ?: "")
+            pulled[key] = (pulled[key] ?: 0) + b.qtyPulled
+        }
+        return produced.map { (k, producedPcs) ->
+            StockLine(
+                productName = k.p, thicknessMm = k.t, sizeLength = k.l, sizeWidth = k.w,
+                productionDate = k.d, produced = producedPcs, pulled = pulled[k] ?: 0,
+            )
+        }.filter { it.available > 0 }
+            .sortedWith(compareByDescending<StockLine> { it.productionDate }.thenBy { it.productName })
+    }
+
+    /** Final inventory: ready finished goods (final checking) per product / thickness / size. */
+    fun finalInventory(): List<FinalStockLine> {
+        data class Key(val p: String, val t: Int?, val l: Double?, val w: Double?)
+        val ready = mutableMapOf<Key, Int>()
+        val repairing = mutableMapOf<Key, Int>()
+        batches.forEach { b ->
+            val key = Key(b.productName.trim().lowercase(), b.thicknessMm, b.sizeLength, b.sizeWidth)
+            ready[key] = (ready[key] ?: 0) + (b.readyDispatch ?: 0)
+            repairing[key] = (repairing[key] ?: 0) + (b.repairingB ?: 0)
+        }
+        return ready.map { (k, r) ->
+            FinalStockLine(
+                productName = k.p, thicknessMm = k.t, sizeLength = k.l, sizeWidth = k.w,
+                ready = r, repairingB = repairing[k] ?: 0,
+            )
+        }.sortedBy { it.productName }
+    }
 
     /** Departments this user may log entries for (supervisors can be bound to one). */
     val allowedDepartments: List<Department>
@@ -131,10 +183,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 entries = d.entries,
                 lots = d.lots,
                 items = d.items,
+                batches = d.batches,
                 team = d.team,
                 pendingIds = d.pending.map { p -> p.clientId }.toSet(),
                 pendingLotIds = d.pendingLots.map { l -> l.clientId }.toSet(),
                 pendingItemIds = d.pendingItems.map { i -> i.clientId }.toSet(),
+                pendingBatchIds = d.pendingBatches.map { b -> b.clientId }.toSet(),
                 language = d.language,
             )
         }
@@ -386,6 +440,56 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         publish()
     }
 
+    /** Pull qty pcs of Hot Press stock into this Finishing shift. */
+    fun addBatch(
+        entryClientId: String,
+        sourceItemId: String?,
+        productName: String,
+        thicknessMm: Int?,
+        sizeLength: Double?,
+        sizeWidth: Double?,
+        productionDate: String?,
+        qtyPulled: Int,
+        onResult: (String?) -> Unit,
+    ) = viewModelScope.launch {
+        try {
+            repo.addBatch(entryClientId, sourceItemId, productName, thicknessMm, sizeLength, sizeWidth, productionDate, qtyPulled)
+        } catch (e: Exception) {
+            onResult(e.message ?: "Error")
+            return@launch
+        }
+        publish()
+        onResult(null)
+    }
+
+    /** First / final checking report values. */
+    fun updateBatch(
+        batchClientId: String,
+        bocketPcs: Int?,
+        checkThickness: String?,
+        pendingProcess: Int?,
+        readyDispatch: Int?,
+        repairingB: Int?,
+        onResult: (String?) -> Unit,
+    ) = viewModelScope.launch {
+        try {
+            repo.updateBatch(batchClientId, bocketPcs, checkThickness, pendingProcess, readyDispatch, repairingB)
+        } catch (e: Exception) {
+            onResult(e.message ?: "Error")
+            return@launch
+        }
+        publish()
+        onResult(null)
+    }
+
+    fun deleteBatch(batchClientId: String) = viewModelScope.launch {
+        try {
+            repo.deleteBatch(batchClientId)
+        } catch (_: Exception) {
+        }
+        publish()
+    }
+
     fun removeTeamMember(profileId: String, onResult: (String?) -> Unit) = viewModelScope.launch {
         try {
             repo.removeTeamMember(profileId)
@@ -494,7 +598,40 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val sorted = entries.sortedWith(
             compareByDescending<ProductionEntry> { it.entryDate }.thenByDescending { it.createdAt ?: "" }
         )
-        return CsvExporter.buildCsv(sorted, names, lotCounts, repo.data.lots, repo.data.items)
+        val base = CsvExporter.buildCsv(sorted, names, lotCounts, repo.data.lots, repo.data.items)
+        val sb = StringBuilder(base)
+        val finishing = sorted.filter { _state.value.departmentFor(it)?.isFinishing == true }
+        if (finishing.isNotEmpty()) {
+            sb.append("\r\n*FINISHING PROCESS*\r\n")
+            sb.append("Date,Sl. No,Product,Thickness (mm),Size (ft),Pulled,Bocket (pcs),Thickness Check,Pending for Process,Ready for Dispatch,Repairing (B)\r\n")
+            for (e in finishing) {
+                val dept = names[e.departmentId] ?: ""
+                _state.value.batchesFor(e).forEachIndexed { idx, b ->
+                    val size = if (b.sizeLength != null && b.sizeWidth != null) "${fmtD(b.sizeLength)}x${fmtD(b.sizeWidth)}" else ""
+                    sb.appendLine(
+                        listOf(
+                            e.entryDate, (idx + 1).toString(), b.productName,
+                            b.thicknessMm?.toString() ?: "", size, b.qtyPulled.toString(),
+                            b.bocketPcs?.toString() ?: "", b.checkThickness ?: "", b.pendingProcess?.toString() ?: "",
+                            b.readyDispatch?.toString() ?: "", b.repairingB?.toString() ?: "",
+                        ).joinToString(",") { CsvExporter.escape(it) }
+                    )
+                }
+            }
+            val inv = _state.value.finalInventory()
+            if (inv.isNotEmpty()) {
+                sb.append("\r\n*FINAL INVENTORY (READY FINISHED GOODS)*\r\n")
+                sb.append("Product,Thickness (mm),Size (ft),Ready Qty,Repairing (B)\r\n")
+                for (i in inv) {
+                    val size = if (i.sizeLength != null && i.sizeWidth != null) "${fmtD(i.sizeLength)}x${fmtD(i.sizeWidth)}" else ""
+                    sb.appendLine(
+                        listOf(i.productName, i.thicknessMm?.toString() ?: "", size, i.ready.toString(), i.repairingB.toString())
+                            .joinToString(",") { CsvExporter.escape(it) }
+                    )
+                }
+            }
+        }
+        return sb.toString()
     }
 
     fun writeCsvTo(uri: Uri, entries: List<ProductionEntry>): Boolean = try {
@@ -541,6 +678,51 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     headers = listOf("Date", "Department", "Status", "Tgt", "Prod", "Rej", "Good", "Down", "Pend", "Eff"),
                     widths = floatArrayOf(64f, 104f, 58f, 42f, 56f, 52f, 42f, 46f, 46f, 35f),
                     rows = reportRows(standard),
+                )
+            )
+        }
+        for (e in sorted.filter { _state.value.departmentFor(it)?.isFinishing == true }) {
+            val dept = names[e.departmentId] ?: ""
+            val eBatches = _state.value.batchesFor(e)
+            if (eBatches.isNotEmpty()) {
+                blocks.add(PdfExporter.Block.Heading("FINISHING PROCESS - $dept / ${e.entryDate}"))
+                blocks.add(
+                    PdfExporter.Block.Table(
+                        headers = listOf("Sl", "Product", "Thk", "Size", "Pulled", "Bocket", "Pending", "Ready", "Rep-B"),
+                        widths = floatArrayOf(30f, 88f, 38f, 66f, 46f, 46f, 50f, 46f, 44f),
+                        rows = eBatches.mapIndexed { idx, b ->
+                            listOf(
+                                (idx + 1).toString(),
+                                b.productName,
+                                b.thicknessMm?.toString() ?: "",
+                                if (b.sizeLength != null && b.sizeWidth != null) "${fmtD(b.sizeLength)}x${fmtD(b.sizeWidth)}" else "",
+                                b.qtyPulled.toString(),
+                                b.bocketPcs?.toString() ?: "",
+                                b.pendingProcess?.toString() ?: "",
+                                b.readyDispatch?.toString() ?: "",
+                                b.repairingB?.toString() ?: "",
+                            )
+                        },
+                    )
+                )
+            }
+        }
+        val inv = _state.value.finalInventory()
+        if (inv.isNotEmpty()) {
+            blocks.add(PdfExporter.Block.Heading("FINAL INVENTORY (READY FINISHED GOODS)"))
+            blocks.add(
+                PdfExporter.Block.Table(
+                    headers = listOf("Product", "Thk", "Size", "Ready", "Rep-B"),
+                    widths = floatArrayOf(160f, 60f, 90f, 70f, 70f),
+                    rows = inv.map { i ->
+                        listOf(
+                            i.productName,
+                            i.thicknessMm?.toString() ?: "",
+                            if (i.sizeLength != null && i.sizeWidth != null) "${fmtD(i.sizeLength)}x${fmtD(i.sizeWidth)}" else "",
+                            i.ready.toString(),
+                            i.repairingB.toString(),
+                        )
+                    },
                 )
             )
         }

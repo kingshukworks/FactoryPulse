@@ -108,6 +108,35 @@ internal fun ReportsTab(state: UiState, viewModel: AppViewModel, onOpenEntry: (S
             )
         }
         item {
+            val inv = state.finalInventory()
+            if (inv.isNotEmpty()) {
+                Card(shape = MaterialTheme.shapes.large) {
+                    Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            stringResource(R.string.final_inventory),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        inv.forEach { line ->
+                            val size = if (line.sizeLength != null && line.sizeWidth != null)
+                                "${line.sizeLength} x ${line.sizeWidth} ft" else ""
+                            Text(
+                                listOfNotNull(
+                                    line.productName.replaceFirstChar { it.uppercase() }.ifEmpty { null },
+                                    line.thicknessMm?.let { "${stringResource(R.string.thickness_mm)} $it" },
+                                    size.ifEmpty { null },
+                                    "${stringResource(R.string.ready_dispatch)} ${line.ready}",
+                                ).joinToString("  ·  "),
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        item {
             Text(
                 "$deptLabel · $rangeLabel",
                 style = MaterialTheme.typography.titleMedium,

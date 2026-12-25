@@ -107,7 +107,7 @@ object CsvExporter {
         return FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
     }
 
-    private fun escape(value: String): String {
+    fun escape(value: String): String {
         val needsQuoting = value.contains(',') || value.contains('"') || value.contains('\n')
         return if (needsQuoting) "\"" + value.replace("\"", "\"\"") + "\"" else value
     }

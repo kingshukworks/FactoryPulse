@@ -199,4 +199,27 @@
     <string name="err_pcs">Enter a valid number of pieces</string>
     <string name="rejected_pcs">Rejected pcs</string>
     <string name="err_rejected_range">Rejected pcs cannot be more than total pcs</string>
+    <string name="departments_fixed">Departments are fixed: Hot Press, Finishing and Dispatch.</string>
+    <string name="finishing">Finishing</string>
+    <string name="dispatch">Dispatch</string>
+    <string name="finishing_stock">Hot Press stock available</string>
+    <string name="no_stock">No Hot Press stock available yet. It appears once Hot Press shifts record their end-of-day items.</string>
+    <string name="pull_for_processing">Pull for processing</string>
+    <string name="pull_qty">Pcs to pull</string>
+    <string name="err_pull_qty">Enter a quantity between 1 and the available pcs</string>
+    <string name="available">Available:</string>
+    <string name="production_date">Production date:</string>
+    <string name="processing_batches">Processing batches</string>
+    <string name="no_batches">Nothing pulled yet. Pull from the Hot Press stock above to start.</string>
+    <string name="checking_reports">Checking reports</string>
+    <string name="first_checking">First Checking Report</string>
+    <string name="final_checking">Final Checking Report</string>
+    <string name="bocket_pcs">Bocket (pcs)</string>
+    <string name="check_thickness">Thickness</string>
+    <string name="pending_process">Pending for process</string>
+    <string name="ready_dispatch">Ready for dispatch</string>
+    <string name="repairing_b">Iron &amp; other issue (Repairing - B)</string>
+    <string name="final_inventory">Final inventory (ready finished goods)</string>
+    <string name="pulled">Pulled:</string>
+    <string name="err_items_required">Add the end-of-day production items before finalizing the shift</string>
 </resources>

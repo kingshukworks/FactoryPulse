@@ -76,6 +76,95 @@ export type Database = {
         }
         Relationships: []
       }
+      finishing_batches: {
+        Row: {
+          bocket_pcs: number | null
+          check_thickness: string | null
+          client_id: string
+          created_at: string
+          created_by: string
+          entry_id: string
+          factory_id: string
+          id: string
+          is_demo: boolean
+          pending_process: number | null
+          product_name: string
+          production_date: string | null
+          qty_pulled: number
+          ready_dispatch: number | null
+          repairing_b: number | null
+          size_length: number | null
+          size_width: number | null
+          source_item_id: string | null
+          thickness_mm: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          bocket_pcs?: number | null
+          check_thickness?: string | null
+          client_id: string
+          created_at?: string
+          created_by?: string
+          entry_id: string
+          factory_id: string
+          id?: string
+          is_demo?: boolean
+          pending_process?: number | null
+          product_name?: string
+          production_date?: string | null
+          qty_pulled: number
+          ready_dispatch?: number | null
+          repairing_b?: number | null
+          size_length?: number | null
+          size_width?: number | null
+          source_item_id?: string | null
+          thickness_mm?: number | null
+        }
+        Update: {
+          bocket_pcs?: number | null
+          check_thickness?: string | null
+          client_id?: string
+          created_at?: string
+          created_by?: string
+          entry_id?: string
+          factory_id?: string
+          id?: string
+          is_demo?: boolean
+          pending_process?: number | null
+          product_name?: string
+          production_date?: string | null
+          qty_pulled?: number
+          ready_dispatch?: number | null
+          repairing_b?: number | null
+          size_length?: number | null
+          size_width?: number | null
+          source_item_id?: string | null
+          thickness_mm?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "finishing_batches_entry_id_fkey"
+            columns: ["entry_id"]
+            isOneToOne: false
+            referencedRelation: "production_entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finishing_batches_factory_id_fkey"
+            columns: ["factory_id"]
+            isOneToOne: false
+            referencedRelation: "factories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finishing_batches_source_item_id_fkey"
+            columns: ["source_item_id"]
+            isOneToOne: false
+            referencedRelation: "production_items"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       lots: {
         Row: {
           client_id: string

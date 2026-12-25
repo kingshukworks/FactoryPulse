@@ -58,7 +58,9 @@ import app.rork.s243685zipvgq3o24cize.R
 import app.rork.s243685zipvgq3o24cize.data.CONSUMABLE_KEYS
 import app.rork.s243685zipvgq3o24cize.data.Lot
 import app.rork.s243685zipvgq3o24cize.data.ProductionEntry
+import app.rork.s243685zipvgq3o24cize.data.FinishingBatch
 import app.rork.s243685zipvgq3o24cize.data.ProductionItem
+import app.rork.s243685zipvgq3o24cize.data.StockLine
 import app.rork.s243685zipvgq3o24cize.ui.AppViewModel
 import app.rork.s243685zipvgq3o24cize.ui.UiState
 import app.rork.s243685zipvgq3o24cize.ui.components.BigButton
@@ -330,6 +332,8 @@ fun EntryDetailScreen(state: UiState, viewModel: AppViewModel, entryClientId: St
     var chartFinalize by remember { mutableStateOf(false) }
     var showItemForm by remember { mutableStateOf(false) }
     var editingItem by remember { mutableStateOf<ProductionItem?>(null) }
+    var pullStock by remember { mutableStateOf<StockLine?>(null) }
+    var editingBatch by remember { mutableStateOf<FinishingBatch?>(null) }
 
     fun toast(res: Int) = Toast.makeText(context, context.getString(res), Toast.LENGTH_LONG).show()
 
@@ -384,6 +388,17 @@ fun EntryDetailScreen(state: UiState, viewModel: AppViewModel, entryClientId: St
 
             PlanSection(state, viewModel, entry, canEdit)
 
+            if (dept?.isFinishing == true) {
+                FinishingSection(
+                    state = state,
+                    viewModel = viewModel,
+                    entry = entry,
+                    canEdit = canEdit,
+                    onPull = { pullStock = it },
+                    onEditBatch = { editingBatch = it },
+                )
+            }
+
             if (isHotPress) {
                 ConsumablesChartCard(
                     entry = entry,
@@ -403,19 +418,19 @@ fun EntryDetailScreen(state: UiState, viewModel: AppViewModel, entryClientId: St
                 )
             }
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            if (dept?.isFinishing != true) Row(verticalAlignment = Alignment.CenterVertically) {
                 SectionTitle(stringResource(R.string.lots))
                 Spacer(Modifier.weight(1f))
                 if (entry.isDemo) DemoBadge()
             }
-            if (lots.isEmpty()) {
+            if (dept?.isFinishing != true && lots.isEmpty()) {
                 Text(
                     stringResource(R.string.no_lots),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else {
-                lots.forEach { lot ->
+                if (dept?.isFinishing != true) lots.forEach { lot ->
                     LotRow(
                         lot = lot,
                         isHotPress = isHotPress,
@@ -442,7 +457,9 @@ fun EntryDetailScreen(state: UiState, viewModel: AppViewModel, entryClientId: St
                 BigButton(
                     text = stringResource(R.string.finalize_shift),
                     onClick = {
-                        if (isHotPress) {
+                        if (isHotPress && state.itemsFor(entry).isEmpty()) {
+                            toast(R.string.err_items_required)
+                        } else if (isHotPress) {
                             chartFinalize = true
                             showChart = true
                         } else {
@@ -487,6 +504,31 @@ fun EntryDetailScreen(state: UiState, viewModel: AppViewModel, entryClientId: St
             onSaved = {
                 showLotForm = false
                 toast(R.string.lot_saved)
+            },
+        )
+    }
+
+    pullStock?.let { stock ->
+        PullFormCard(
+            entryClientId = entry.clientId,
+            stock = stock,
+            viewModel = viewModel,
+            onClose = { pullStock = null },
+            onSaved = {
+                pullStock = null
+                toast(R.string.entry_saved)
+            },
+        )
+    }
+
+    editingBatch?.let { batch ->
+        BatchFormCard(
+            batch = batch,
+            viewModel = viewModel,
+            onClose = { editingBatch = null },
+            onSaved = {
+                editingBatch = null
+                toast(R.string.entry_saved)
             },
         )
     }
@@ -1118,6 +1160,331 @@ private fun ItemFormCard(
                                 if (err2 == null) onSaved() else error = err2
                             }
                         }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth().padding(16.dp).navigationBarsPadding(),
+            )
+        }
+    }
+}
+
+/** Finishing workflow: Hot Press stock pulls, check reports, final inventory. */
+@Composable
+private fun FinishingSection(
+    state: UiState,
+    viewModel: AppViewModel,
+    entry: ProductionEntry,
+    canEdit: Boolean,
+    onPull: (StockLine) -> Unit,
+    onEditBatch: (FinishingBatch) -> Unit,
+) {
+    val batches = state.batchesFor(entry)
+    SectionTitle(stringResource(R.string.finishing_stock))
+    val stock = state.hpStock()
+    if (stock.isEmpty()) {
+        Text(
+            stringResource(R.string.no_stock),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    } else {
+        stock.forEach { line ->
+            Card(
+                shape = MaterialTheme.shapes.medium,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+            ) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        line.productName.replaceFirstChar { it.uppercase() }.ifEmpty { "—" },
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    val size = if (line.sizeLength != null && line.sizeWidth != null)
+                        "${fmtD(line.sizeLength)} x ${fmtD(line.sizeWidth)} ft" else ""
+                    Text(
+                        listOfNotNull(
+                            line.thicknessMm?.let { "${stringResource(R.string.thickness_mm)} $it" },
+                            if (size.isNotEmpty()) size else null,
+                            "${stringResource(R.string.available)} ${line.available}",
+                            "${stringResource(R.string.production_date)} ${displayDate(line.productionDate)}",
+                        ).joinToString("  ·  "),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (canEdit) {
+                        TextButton(onClick = { onPull(line) }, modifier = Modifier.height(44.dp)) {
+                            Text(stringResource(R.string.pull_for_processing), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    SectionTitle(stringResource(R.string.processing_batches))
+    if (batches.isEmpty()) {
+        Text(
+            stringResource(R.string.no_batches),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    } else {
+        batches.forEachIndexed { index, batch ->
+            Card(
+                shape = MaterialTheme.shapes.medium,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+            ) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "#${index + 1}  ${batch.productName.replaceFirstChar { it.uppercase() }.ifEmpty { "—" } }}",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (batch.clientId in state.pendingBatchIds) {
+                            Text(
+                                stringResource(R.string.pending_sync),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.tertiary,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                        if (canEdit) {
+                            TextButton(onClick = { onEditBatch(batch) }, modifier = Modifier.height(40.dp)) {
+                                Icon(Icons.Filled.Edit, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            }
+                        }
+                    }
+                    val size = if (batch.sizeLength != null && batch.sizeWidth != null)
+                        "${fmtD(batch.sizeLength)} x ${fmtD(batch.sizeWidth)} ft" else ""
+                    Text(
+                        listOfNotNull(
+                            "${stringResource(R.string.pulled)} ${batch.qtyPulled}",
+                            batch.thicknessMm?.let { "${stringResource(R.string.thickness_mm)} $it" },
+                            if (size.isNotEmpty()) size else null,
+                            batch.productionDate?.let { "${stringResource(R.string.production_date)} ${displayDate(it)}" },
+                        ).joinToString("  ·  "),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        stringResource(R.string.first_checking),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Text(
+                        listOfNotNull(
+                            batch.bocketPcs?.let { "${stringResource(R.string.bocket_pcs)} $it" },
+                            batch.checkThickness?.let { "${stringResource(R.string.check_thickness)} $it" },
+                            batch.pendingProcess?.let { "${stringResource(R.string.pending_process)} $it" },
+                        ).joinToString("  ·  ").ifEmpty { "—" },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        stringResource(R.string.final_checking),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Text(
+                        listOfNotNull(
+                            batch.readyDispatch?.let { "${stringResource(R.string.ready_dispatch)} $it" },
+                            batch.repairingB?.let { "${stringResource(R.string.repairing_b)} $it" },
+                        ).joinToString("  ·  ").ifEmpty { "—" },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+
+    val inventory = state.finalInventory()
+    if (inventory.isNotEmpty()) {
+        SectionTitle(stringResource(R.string.final_inventory))
+        Card(
+            shape = MaterialTheme.shapes.medium,
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+        ) {
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                inventory.forEach { line ->
+                    val size = if (line.sizeLength != null && line.sizeWidth != null)
+                        "${fmtD(line.sizeLength)} x ${fmtD(line.sizeWidth)} ft" else ""
+                    Text(
+                        "${line.productName.replaceFirstChar { it.uppercase() }.ifEmpty { "—" } }}  ·  " +
+                            listOfNotNull(
+                                line.thicknessMm?.let { "${stringResource(R.string.thickness_mm)} $it" },
+                                if (size.isNotEmpty()) size else null,
+                            ).joinToString("  ·  ") + "  ·  ${stringResource(R.string.ready_dispatch)} ${line.ready}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Full-screen form: pull qty pcs of a Hot Press stock line into this shift. */
+@Composable
+private fun PullFormCard(
+    entryClientId: String,
+    stock: StockLine,
+    viewModel: AppViewModel,
+    onClose: () -> Unit,
+    onSaved: () -> Unit,
+) {
+    val context = LocalContext.current
+    var qty by remember { mutableStateOf(stock.available.toString()) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(Modifier.fillMaxSize()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    stringResource(R.string.pull_for_processing),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = onClose, modifier = Modifier.height(48.dp)) {
+                    Text(stringResource(R.string.cancel), fontWeight = FontWeight.SemiBold)
+                }
+            }
+            Column(
+                Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(stock.productName.replaceFirstChar { it.uppercase() }.ifEmpty { "—" }, fontWeight = FontWeight.Bold)
+                        val size = if (stock.sizeLength != null && stock.sizeWidth != null)
+                            "${fmtD(stock.sizeLength)} x ${fmtD(stock.sizeWidth)} ft" else ""
+                        Text(
+                            listOfNotNull(
+                                stock.thicknessMm?.let { "${stringResource(R.string.thickness_mm)} $it" },
+                                if (size.isNotEmpty()) size else null,
+                                "${stringResource(R.string.available)} ${stock.available}",
+                                "${stringResource(R.string.production_date)} ${displayDate(stock.productionDate)}",
+                            ).joinToString("  ·  "),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                BigNumberField(stringResource(R.string.pull_qty), qty.toIntOrNull() ?: 0, onChange = { qty = if (it <= 0) "" else it.toString() })
+                error?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            BigButton(
+                text = stringResource(R.string.save_entry),
+                onClick = {
+                    val q = qty.toIntOrNull()
+                    if (q == null || q <= 0 || q > stock.available) {
+                        error = context.getString(R.string.err_pull_qty)
+                    } else {
+                        viewModel.addBatch(
+                            entryClientId, null, stock.productName, stock.thicknessMm,
+                            stock.sizeLength, stock.sizeWidth, stock.productionDate, q,
+                        ) { err ->
+                            if (err == null) onSaved() else error = err
+                        }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth().padding(16.dp).navigationBarsPadding(),
+            )
+        }
+    }
+}
+
+/** Full-screen form: first and final checking report for one batch. */
+@Composable
+private fun BatchFormCard(
+    batch: FinishingBatch,
+    viewModel: AppViewModel,
+    onClose: () -> Unit,
+    onSaved: () -> Unit,
+) {
+    var bocket by remember(batch.clientId) { mutableStateOf(batch.bocketPcs?.let { if (it == 0) "" else it.toString() } ?: "") }
+    var thickness by remember(batch.clientId) { mutableStateOf(batch.checkThickness ?: "") }
+    var pending by remember(batch.clientId) { mutableStateOf(batch.pendingProcess?.let { if (it == 0) "" else it.toString() } ?: "") }
+    var ready by remember(batch.clientId) { mutableStateOf(batch.readyDispatch?.let { if (it == 0) "" else it.toString() } ?: "") }
+    var repairing by remember(batch.clientId) { mutableStateOf(batch.repairingB?.let { if (it == 0) "" else it.toString() } ?: "") }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(Modifier.fillMaxSize()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    stringResource(R.string.checking_reports),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = onClose, modifier = Modifier.height(48.dp)) {
+                    Text(stringResource(R.string.cancel), fontWeight = FontWeight.SemiBold)
+                }
+            }
+            Column(
+                Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    "#${batch.productName.replaceFirstChar { it.uppercase() }}  ·  ${stringResource(R.string.pulled)} ${batch.qtyPulled}",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    stringResource(R.string.first_checking),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                HpField(stringResource(R.string.bocket_pcs), bocket, { bocket = it }, Modifier.fillMaxWidth(), number = true)
+                HpField(stringResource(R.string.check_thickness), thickness, { thickness = it }, Modifier.fillMaxWidth())
+                HpField(stringResource(R.string.pending_process), pending, { pending = it }, Modifier.fillMaxWidth(), number = true)
+                Text(
+                    stringResource(R.string.final_checking),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                HpField(stringResource(R.string.ready_dispatch), ready, { ready = it }, Modifier.fillMaxWidth(), number = true)
+                HpField(stringResource(R.string.repairing_b), repairing, { repairing = it }, Modifier.fillMaxWidth(), number = true)
+                error?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            BigButton(
+                text = stringResource(R.string.save_entry),
+                onClick = {
+                    viewModel.updateBatch(
+                        batch.clientId,
+                        bocket.toIntOrNull(),
+                        thickness.trim().takeIf { it.isNotEmpty() },
+                        pending.toIntOrNull(),
+                        ready.toIntOrNull(),
+                        repairing.toIntOrNull(),
+                    ) { err ->
+                        if (err == null) onSaved() else error = err
                     }
                 },
                 modifier = Modifier.fillMaxWidth().padding(16.dp).navigationBarsPadding(),

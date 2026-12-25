@@ -199,4 +199,27 @@
     <string name="err_pcs">पीस की सही संख्या भरें</string>
     <string name="rejected_pcs">रिजेक्टेड पीस</string>
     <string name="err_rejected_range">रिजेक्टेड पीस कुल पीस से ज़्यादा नहीं हो सकते</string>
+    <string name="departments_fixed">विभाग तय हैं: हॉट प्रेस, फिनिशिंग और डिस्पैच।</string>
+    <string name="finishing">फिनिशिंग</string>
+    <string name="dispatch">डिस्पैच</string>
+    <string name="finishing_stock">हॉट प्रेस स्टॉक उपलब्ध</string>
+    <string name="no_stock">अभी हॉट प्रेस स्टॉक नहीं है। हॉट प्रेस शिफ्ट की दिन-अंत एंट्री भरने पर यह दिखेगा।</string>
+    <string name="pull_for_processing">प्रोसेसिंग के लिए निकालें</string>
+    <string name="pull_qty">निकालने के पीस</string>
+    <string name="err_pull_qty">1 और उपलब्ध पीस के बीच संख्या भरें</string>
+    <string name="available">उपलब्ध:</string>
+    <string name="production_date">प्रोडक्शन तारीख:</string>
+    <string name="processing_batches">प्रोसेसिंग बैच</string>
+    <string name="no_batches">अभी कुछ नहीं निकाला गया। शुरू करने के लिए ऊपर हॉट प्रेस स्टॉक से निकालें।</string>
+    <string name="checking_reports">चेकिंग रिपोर्ट</string>
+    <string name="first_checking">फर्स्ट चेकिंग रिपोर्ट</string>
+    <string name="final_checking">फाइनल चेकिंग रिपोर्ट</string>
+    <string name="bocket_pcs">बोकेट (पीस)</string>
+    <string name="check_thickness">मोटाई</string>
+    <string name="pending_process">प्रोसेस के लिए लंबित</string>
+    <string name="ready_dispatch">डिस्पैच के लिए तैयार</string>
+    <string name="repairing_b">आयरन व अन्य समस्या (रिपेयरिंग - B)</string>
+    <string name="final_inventory">फाइनल इन्वेंटरी (तैयार उत्पाद)</string>
+    <string name="pulled">निकाले गए:</string>
+    <string name="err_items_required">शिफ्ट बंद करने से पहले दिन-अंत की प्रोडक्शन एंट्री भरें</string>
 </resources>

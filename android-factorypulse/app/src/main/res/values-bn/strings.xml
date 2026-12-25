@@ -199,4 +199,27 @@
     <string name="err_pcs">পিসের সঠিক সংখ্যা দিন</string>
     <string name="rejected_pcs">রিজেক্টেড পিস</string>
     <string name="err_rejected_range">রিজেক্টেড পিস মোট পিসের বেশি হতে পারে না</string>
+    <string name="departments_fixed">বিভাগ নির্দিষ্ট: হট প্রেস, ফিনিশিং এবং ডিসপ্যাচ।</string>
+    <string name="finishing">ফিনিশিং</string>
+    <string name="dispatch">ডিসপ্যাচ</string>
+    <string name="finishing_stock">হট প্রেস স্টক উপলব্ধ</string>
+    <string name="no_stock">এখনও হট প্রেস স্টক নেই। হট প্রেস শিফটের দিনের-শেষের এন্ট্রি হলে এটি দেখা যাবে।</string>
+    <string name="pull_for_processing">প্রসেসিংয়ের জন্য তুলুন</string>
+    <string name="pull_qty">তোলার পিস</string>
+    <string name="err_pull_qty">1 থেকে উপলব্ধ পিসের মধ্যে সংখ্যা দিন</string>
+    <string name="available">উপলব্ধ:</string>
+    <string name="production_date">প্রোডাকশন তারিখ:</string>
+    <string name="processing_batches">প্রসেসিং ব্যাচ</string>
+    <string name="no_batches">এখনও কিছু তোলা হয়নি। শুরু করতে উপরের হট প্রেস স্টক থেকে তুলুন।</string>
+    <string name="checking_reports">চেকিং রিপোর্ট</string>
+    <string name="first_checking">প্রথম চেকিং রিপোর্ট</string>
+    <string name="final_checking">চূড়ান্ত চেকিং রিপোর্ট</string>
+    <string name="bocket_pcs">বোকেট (পিস)</string>
+    <string name="check_thickness">বেধ</string>
+    <string name="pending_process">প্রসেসের অপেক্ষমাণ</string>
+    <string name="ready_dispatch">ডিসপ্যাচের জন্য প্রস্তুত</string>
+    <string name="repairing_b">আয়রন ও অন্যান্য সমস্যা (রিপেয়ারিং - B)</string>
+    <string name="final_inventory">চূড়ান্ত ইনভেন্টরি (প্রস্তুত পণ্য)</string>
+    <string name="pulled">তোলা হয়েছে:</string>
+    <string name="err_items_required">শিফট বন্ধ করার আগে দিনের-শেষের প্রোডাকশন এন্ট্রি যোগ করুন</string>
 </resources>

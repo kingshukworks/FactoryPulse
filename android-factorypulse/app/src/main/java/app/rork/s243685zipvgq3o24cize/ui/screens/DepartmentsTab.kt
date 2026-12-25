@@ -46,8 +46,6 @@ import app.rork.s243685zipvgq3o24cize.ui.components.DemoBadge
 
 @Composable
 internal fun DepartmentsTab(state: UiState, viewModel: AppViewModel) {
-    var newName by rememberSaveable { mutableStateOf("") }
-    var hotPress by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf<Department?>(null) }
 
     Column(
@@ -56,31 +54,11 @@ internal fun DepartmentsTab(state: UiState, viewModel: AppViewModel) {
             .padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 120.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        OutlinedTextField(
-            value = newName,
-            onValueChange = { newName = it },
-            label = { Text(stringResource(R.string.department_name)) },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.medium,
+        Text(
+            stringResource(R.string.departments_fixed),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            Checkbox(checked = hotPress, onCheckedChange = { hotPress = it })
-            Text(stringResource(R.string.hot_press_section), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-        }
-        Button(
-            onClick = {
-                if (newName.isNotBlank()) {
-                    viewModel.addDepartment(newName, hotPress) { }
-                    newName = ""
-                    hotPress = false
-                }
-            },
-            modifier = Modifier.fillMaxWidth().height(56.dp),
-            shape = MaterialTheme.shapes.medium,
-        ) {
-            Text(stringResource(R.string.add_department), fontWeight = FontWeight.SemiBold)
-        }
 
         if (state.departments.isEmpty()) {
             Text(
@@ -114,23 +92,12 @@ internal fun DepartmentsTab(state: UiState, viewModel: AppViewModel) {
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                         )
-                        if (dept.isHotPress) {
-                            Text(
-                                stringResource(R.string.hot_press),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            Spacer(Modifier.width(8.dp))
+                        when {
+                            dept.isHotPress -> SectionBadge(stringResource(R.string.hot_press))
+                            dept.isFinishing -> SectionBadge(stringResource(R.string.finishing))
+                            dept.isDispatch -> SectionBadge(stringResource(R.string.dispatch))
                         }
                         if (dept.isDemo) DemoBadge()
-                        IconButton(onClick = { confirmDelete = dept }) {
-                            Icon(
-                                Icons.Outlined.Delete,
-                                contentDescription = stringResource(R.string.remove),
-                                tint = MaterialTheme.colorScheme.error,
-                            )
-                        }
                     }
                 }
             }
@@ -157,4 +124,15 @@ internal fun DepartmentsTab(state: UiState, viewModel: AppViewModel) {
             },
         )
     }
+}
+
+@Composable
+private fun SectionBadge(label: String) {
+    Text(
+        label,
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.primary,
+        fontWeight = FontWeight.SemiBold,
+    )
+    Spacer(Modifier.width(8.dp))
 }

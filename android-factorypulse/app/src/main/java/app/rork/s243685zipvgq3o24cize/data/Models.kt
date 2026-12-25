@@ -28,10 +28,12 @@ data class Department(
     @SerialName("factory_id") val factoryId: String? = null,
     val name: String,
     @SerialName("is_demo") val isDemo: Boolean = false,
-    /** `standard` or `hot_press` — Hot Press sections log plywood press data. */
+    /** Fixed sections: `hot_press`, `finishing` or `dispatch`. */
     val section: String = "standard",
 ) {
     val isHotPress: Boolean get() = section == "hot_press"
+    val isFinishing: Boolean get() = section == "finishing"
+    val isDispatch: Boolean get() = section == "dispatch"
 }
 
 @Serializable
@@ -133,3 +135,52 @@ data class ProductionItem(
     val sqft: Double?
         get() = if (sizeLength != null && sizeWidth != null) sizeLength * sizeWidth * pcs else null
 }
+
+/** One pull from Hot Press stock into a Finishing shift, plus its two check reports. */
+@Serializable
+data class FinishingBatch(
+    val id: String,
+    @SerialName("factory_id") val factoryId: String? = null,
+    @SerialName("entry_id") val entryId: String,
+    @SerialName("source_item_id") val sourceItemId: String? = null,
+    @SerialName("product_name") val productName: String = "",
+    @SerialName("thickness_mm") val thicknessMm: Int? = null,
+    @SerialName("size_length") val sizeLength: Double? = null,
+    @SerialName("size_width") val sizeWidth: Double? = null,
+    @SerialName("production_date") val productionDate: String? = null,
+    @SerialName("qty_pulled") val qtyPulled: Int = 0,
+    // First checking report
+    @SerialName("bocket_pcs") val bocketPcs: Int? = null,
+    @SerialName("check_thickness") val checkThickness: String? = null,
+    @SerialName("pending_process") val pendingProcess: Int? = null,
+    // Final checking report
+    @SerialName("ready_dispatch") val readyDispatch: Int? = null,
+    @SerialName("repairing_b") val repairingB: Int? = null,
+    @SerialName("created_by") val createdBy: String? = null,
+    @SerialName("is_demo") val isDemo: Boolean = false,
+    @SerialName("client_id") val clientId: String = "",
+    @SerialName("created_at") val createdAt: String? = null,
+)
+
+/** Available Hot Press stock for one product / thickness / size / production date. */
+data class StockLine(
+    val productName: String,
+    val thicknessMm: Int?,
+    val sizeLength: Double?,
+    val sizeWidth: Double?,
+    val productionDate: String,
+    val produced: Int,
+    val pulled: Int,
+) {
+    val available: Int get() = (produced - pulled).coerceAtLeast(0)
+}
+
+/** Ready finished goods totals for one product / thickness / size. */
+data class FinalStockLine(
+    val productName: String,
+    val thicknessMm: Int?,
+    val sizeLength: Double?,
+    val sizeWidth: Double?,
+    val ready: Int,
+    val repairingB: Int,
+)
