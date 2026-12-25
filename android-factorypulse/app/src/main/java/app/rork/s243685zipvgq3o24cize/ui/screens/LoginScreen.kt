@@ -215,7 +215,8 @@ fun LoginScreen(viewModel: AppViewModel) {
                     OutlinedTextField(
                         value = email,
                         onValueChange = { email = it },
-                        label = { Text(stringResource(R.string.email)) },
+                        label = { Text(stringResource(R.string.mobile_or_email)) },
+                        supportingText = { Text(stringResource(R.string.mobile_hint)) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                         modifier = Modifier.fillMaxWidth(),
@@ -289,6 +290,12 @@ fun LoginScreen(viewModel: AppViewModel) {
                         stringResource(R.string.reset_intro),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        stringResource(R.string.forgot_phone_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.tertiary,
+                        fontWeight = FontWeight.Medium,
                     )
                     OutlinedTextField(
                         value = email,

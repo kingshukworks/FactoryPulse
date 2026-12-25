@@ -222,4 +222,12 @@
     <string name="final_inventory">চূড়ান্ত ইনভেন্টরি (প্রস্তুত পণ্য)</string>
     <string name="pulled">তোলা হয়েছে:</string>
     <string name="err_items_required">শিফট বন্ধ করার আগে দিনের-শেষের প্রোডাকশন এন্ট্রি যোগ করুন</string>
+    <string name="mobile_or_email">মোবাইল নম্বর বা ইমেল</string>
+    <string name="mobile_hint">১০ ডিজিটের মোবাইল নম্বর, যেমন 98765 43210 — ইমেলের দরকার নেই</string>
+    <string name="mobile_number">মোবাইল নম্বর</string>
+    <string name="mobile_number_hint">১০ ডিজিটের মোবাইল নম্বর (+91 সহ বা ছাড়া)</string>
+    <string name="forgot_phone_note">মোবাইল নম্বর দিয়ে সাইন ইন করেন? ইমেলে পাসওয়ার্ড রিসেট হবে না — কারখানার মালিককে পাসওয়ার্ড রিসেট করতে বলুন।</string>
+    <string name="reset_password">পাসওয়ার্ড রিসেট</string>
+    <string name="reset_member_share">নতুন পাসওয়ার্ড: %1$s\nসাইন ইনের জন্য এটি সদস্যকে জানিয়ে দিন।</string>
+    <string name="done">হয়ে গেছে</string>
 </resources>

@@ -222,4 +222,12 @@
     <string name="final_inventory">फाइनल इन्वेंटरी (तैयार उत्पाद)</string>
     <string name="pulled">निकाले गए:</string>
     <string name="err_items_required">शिफ्ट बंद करने से पहले दिन-अंत की प्रोडक्शन एंट्री भरें</string>
+    <string name="mobile_or_email">मोबाइल नंबर या ईमेल</string>
+    <string name="mobile_hint">10 अंकों का मोबाइल नंबर, जैसे 98765 43210 — ईमेल की ज़रूरत नहीं</string>
+    <string name="mobile_number">मोबाइल नंबर</string>
+    <string name="mobile_number_hint">10 अंकों का मोबाइल नंबर (+91 के साथ या बिना)</string>
+    <string name="forgot_phone_note">मोबाइल नंबर से साइन इन करते हैं? ईमेल से पासवर्ड रीसेट नहीं होगा — फ़ैक्टरी मालिक से पासवर्ड रीसेट करवाएँ।</string>
+    <string name="reset_password">पासवर्ड रीसेट</string>
+    <string name="reset_member_share">नया पासवर्ड: %1$s\nसाइन इन के लिए यह मेंबर को बता दें।</string>
+    <string name="done">हो गया</string>
 </resources>

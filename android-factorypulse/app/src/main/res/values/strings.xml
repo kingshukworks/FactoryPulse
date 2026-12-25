@@ -222,4 +222,12 @@
     <string name="final_inventory">Final inventory (ready finished goods)</string>
     <string name="pulled">Pulled:</string>
     <string name="err_items_required">Add the end-of-day production items before finalizing the shift</string>
+    <string name="mobile_or_email">Mobile number or email</string>
+    <string name="mobile_hint">10-digit mobile number, e.g. 98765 43210 — no email needed</string>
+    <string name="mobile_number">Mobile number</string>
+    <string name="mobile_number_hint">10-digit mobile number (with or without +91)</string>
+    <string name="forgot_phone_note">Signed in with a mobile number? Password reset by email does not apply — ask the factory owner to reset your password.</string>
+    <string name="reset_password">Reset password</string>
+    <string name="reset_member_share">New password: %1$s\nShare it with the member so they can sign in.</string>
+    <string name="done">Done</string>
 </resources>

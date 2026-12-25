@@ -415,6 +415,7 @@ export type Database = {
           factory_id: string
           full_name: string
           id: string
+          phone: string | null
           role: string
         }
         ComputedFields: never
@@ -424,6 +425,7 @@ export type Database = {
           factory_id: string
           full_name: string
           id: string
+          phone?: string | null
           role: string
         }
         Update: {
@@ -432,6 +434,7 @@ export type Database = {
           factory_id?: string
           full_name?: string
           id?: string
+          phone?: string | null
           role?: string
         }
         Relationships: [
@@ -462,11 +465,16 @@ export type Database = {
       is_owner: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_supervisor: { Args: Record<PropertyKey, never>; Returns: boolean }
       my_department_id: { Args: Record<PropertyKey, never>; Returns: string }
+      set_member_password: {
+        Args: { new_password: string; target: string }
+        Returns: undefined
+      }
       signup_profile: {
         Args: {
           p_factory_code?: string
           p_factory_name?: string
           p_full_name: string
+          p_phone?: string
           p_role: string
         }
         Returns: string

@@ -114,6 +114,24 @@ private fun itemPayload(i: ProductionItem): JsonObject = buildJsonObject {
     put("client_id", i.clientId)
 }
 
+
+/** True when the user typed a mobile number instead of an email address. */
+fun isPhoneInput(raw: String): Boolean {
+    val t = raw.trim()
+    if (t.contains('@')) return false
+    val digits = t.filter { it.isDigit() }
+    return digits.length in 10..13
+}
+
+/** The 10-digit number a phone user signs in with (ignores +91 / spaces). */
+fun phoneDigits(raw: String): String {
+    val digits = raw.filter { it.isDigit() }
+    return if (digits.length > 10) digits.takeLast(10) else digits
+}
+
+/** Hidden address the number maps to for sign-in -- never shown to the user. */
+fun phoneEmail(digits: String): String = "$digits@phone.factorypulse.app"
+
 class Repository(private val store: LocalStore, private val api: SupabaseApi) {
 
     var data: LocalData = store.load()
@@ -178,6 +196,7 @@ class Repository(private val store: LocalStore, private val api: SupabaseApi) {
         factoryCode: String?,
         email: String,
         password: String,
+        phone: String? = null,
     ) {
         val resp = api.signUp(email.trim(), password)
         var token = resp.authToken()
@@ -207,11 +226,26 @@ class Repository(private val store: LocalStore, private val api: SupabaseApi) {
                     put("p_role", role)
                     put("p_factory_name", factoryName?.trim()?.takeIf { it.isNotEmpty() })
                     put("p_factory_code", factoryCode?.trim()?.uppercase()?.takeIf { it.isNotEmpty() })
+                    put("p_phone", phone)
                 },
                 it
             ).jsonPrimitive.content
         }
         loadAll()
+    }
+
+    /** Owner sets a member's password directly (no email involved). */
+    suspend fun setMemberPassword(memberId: String, newPassword: String) {
+        withAuth { token ->
+            api.rpc(
+                "set_member_password",
+                buildJsonObject {
+                    put("target", memberId)
+                    put("new_password", newPassword)
+                },
+                token,
+            )
+        }
     }
 
     // ---- Password reset (email code) ----
@@ -1035,9 +1069,12 @@ class Repository(private val store: LocalStore, private val api: SupabaseApi) {
      * temporary password (without touching the owner's session), attaches the
      * supervisor profile to this factory and assigns the department.
      */
-    suspend fun createSupervisor(fullName: String, email: String, password: String, departmentId: String?) {
+    suspend fun createSupervisor(fullName: String, contact: String, password: String, departmentId: String?) {
         val code = data.factory?.code ?: throw ApiError("Factory code missing")
-        val resp = api.signUp(email.trim(), password)
+        val isPhone = isPhoneInput(contact)
+        val phone = if (isPhone) phoneDigits(contact) else null
+        val email = if (isPhone) phoneEmail(phoneDigits(contact)) else contact.trim()
+        val resp = api.signUp(email, password)
         val newTok = resp["access_token"]?.jsonPrimitive?.content
             ?: throw ApiError("Could not create the account (email may already be registered)")
         val newUid = resp["user"]?.jsonObject?.get("id")?.jsonPrimitive?.content
@@ -1048,15 +1085,19 @@ class Repository(private val store: LocalStore, private val api: SupabaseApi) {
                 put("p_full_name", fullName.trim())
                 put("p_factory_code", code)
                 put("p_role", "supervisor")
+                put("p_phone", phone)
             },
             newTok,
         )
-        if (departmentId != null) {
+        if (departmentId != null || phone != null) {
             data.session?.accessToken?.let { myTok ->
                 api.patch(
                     "profiles",
                     "id=eq.$newUid",
-                    buildJsonObject { put("department_id", departmentId) },
+                    buildJsonObject {
+                        if (departmentId != null) put("department_id", departmentId)
+                        if (phone != null) put("phone", phone)
+                    },
                     myTok,
                 )
             }

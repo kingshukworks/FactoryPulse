@@ -10,6 +10,7 @@ data class Profile(
     val role: String = "supervisor",
     @SerialName("factory_id") val factoryId: String = "",
     @SerialName("department_id") val departmentId: String? = null,
+    val phone: String? = null,
 ) {
     val isOwner: Boolean get() = role == "owner"
     val isManager: Boolean get() = role == "owner" || role == "admin"

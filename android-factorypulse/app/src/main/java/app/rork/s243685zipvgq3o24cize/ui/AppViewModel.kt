@@ -5,6 +5,9 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.rork.s243685zipvgq3o24cize.Config
+import app.rork.s243685zipvgq3o24cize.data.isPhoneInput
+import app.rork.s243685zipvgq3o24cize.data.phoneDigits
+import app.rork.s243685zipvgq3o24cize.data.phoneEmail
 import app.rork.s243685zipvgq3o24cize.data.CONSUMABLE_ENGLISH
 import app.rork.s243685zipvgq3o24cize.data.CONSUMABLE_KEYS
 import app.rork.s243685zipvgq3o24cize.data.Department
@@ -194,8 +197,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun signIn(email: String, password: String, onResult: (String?) -> Unit) = viewModelScope.launch {
+    fun signIn(loginId: String, password: String, onResult: (String?) -> Unit) = viewModelScope.launch {
         try {
+            val email = if (isPhoneInput(loginId)) phoneEmail(phoneDigits(loginId)) else loginId.trim()
             repo.signIn(email, password)
             publish()
             onResult(null)
@@ -214,13 +218,26 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         onResult: (String?) -> Unit,
     ) = viewModelScope.launch {
         try {
-            repo.signUp(fullName, role, factoryName, factoryCode, email, password)
+            val isPhone = isPhoneInput(email)
+            val loginEmail = if (isPhone) phoneEmail(phoneDigits(email)) else email.trim()
+            repo.signUp(fullName, role, factoryName, factoryCode, loginEmail, password, if (isPhone) phoneDigits(email) else null)
             publish()
             onResult(null)
         } catch (e: Exception) {
             onResult(e.message?.ifBlank { null } ?: "Error")
         }
     }
+
+    /** Owner sets a member's password directly -- used for phone-number accounts. */
+    fun resetMemberPassword(memberId: String, newPassword: String, onResult: (String?) -> Unit) =
+        viewModelScope.launch {
+            try {
+                repo.setMemberPassword(memberId, newPassword)
+                onResult(null)
+            } catch (e: Exception) {
+                onResult(e.message?.ifBlank { null } ?: "Error")
+            }
+        }
 
     fun sendResetCode(email: String, onResult: (String?) -> Unit) = viewModelScope.launch {
         try {

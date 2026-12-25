@@ -1,5 +1,8 @@
 package app.rork.s243685zipvgq3o24cize.ui.screens
 
+import androidx.compose.material.icons.outlined.LockReset
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
 import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -258,6 +261,7 @@ private fun TeamMemberRow(member: Profile, state: UiState, viewModel: AppViewMod
     val context = LocalContext.current
     var showEdit by remember { mutableStateOf(false) }
     var confirmRemove by remember { mutableStateOf(false) }
+    var showReset by remember { mutableStateOf(false) }
     val deptNames = state.departments.associate { it.id to it.name }
 
     Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
@@ -288,12 +292,19 @@ private fun TeamMemberRow(member: Profile, state: UiState, viewModel: AppViewMod
                     Icon(Icons.Filled.Edit, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 }
                 if (member.role != "owner") {
+                    TextButton(onClick = { showReset = true }, modifier = Modifier.height(44.dp)) {
+                        Icon(Icons.Outlined.LockReset, contentDescription = stringResource(R.string.reset_password), tint = MaterialTheme.colorScheme.primary)
+                    }
                     TextButton(onClick = { confirmRemove = true }, modifier = Modifier.height(44.dp)) {
                         Icon(Icons.Filled.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
                     }
                 }
             }
         }
+    }
+
+    if (showReset) {
+        ResetPasswordDialog(member, viewModel) { showReset = false }
     }
 
     if (showEdit) {
@@ -394,12 +405,88 @@ private fun TeamMemberRow(member: Profile, state: UiState, viewModel: AppViewMod
     }
 }
 
-/** Owner creates a supervisor account outright: name, email, temporary password, department. */
+/** Owner sets a member's password directly (phone accounts have no email to reset). */
+@Composable
+private fun ResetPasswordDialog(member: Profile, viewModel: AppViewModel, onClose: () -> Unit) {
+    val context = LocalContext.current
+    var password by remember { mutableStateOf(tempPassword()) }
+    var done by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = { if (!busy) onClose() },
+        title = { Text(stringResource(R.string.reset_password), fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (done) {
+                    Text(
+                        stringResource(R.string.reset_member_share, password),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                } else {
+                    Text(
+                        member.fullName.ifEmpty { stringResource(R.string.team) },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    OutlinedTextField(
+                        value = password,
+                        onValueChange = { password = it },
+                        label = { Text(stringResource(R.string.new_password)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.medium,
+                    )
+                }
+                error?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        },
+        confirmButton = {
+            if (done) {
+                TextButton(onClick = onClose) {
+                    Text(stringResource(R.string.done), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                }
+            } else {
+                TextButton(
+                    enabled = !busy,
+                    onClick = {
+                        if (password.length < 6) {
+                            error = context.getString(R.string.password_hint)
+                            return@TextButton
+                        }
+                        busy = true
+                        viewModel.resetMemberPassword(member.id, password) { err ->
+                            busy = false
+                            if (err == null) done = true else error = err
+                        }
+                    },
+                ) {
+                    Text(stringResource(R.string.reset_password), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                }
+            }
+        },
+        dismissButton = {
+            if (!done) TextButton(onClick = { if (!busy) onClose() }) { Text(stringResource(R.string.cancel)) }
+        },
+    )
+}
+
+/** A shareable temporary password. */
+private fun tempPassword(): String {
+    val chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789"
+    return "Fp#" + (1..7).map { chars.random() }.joinToString("")
+}
+
+/** Owner creates a supervisor account outright: name, mobile number, temporary password, department. */
 @Composable
 private fun AddSupervisorDialog(state: UiState, viewModel: AppViewModel, onClose: () -> Unit) {
     val context = LocalContext.current
     var name by remember { mutableStateOf("") }
-    var email by remember { mutableStateOf("") }
+    var contact by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var departmentId by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -424,10 +511,12 @@ private fun AddSupervisorDialog(state: UiState, viewModel: AppViewModel, onClose
                     shape = MaterialTheme.shapes.medium,
                 )
                 OutlinedTextField(
-                    value = email,
-                    onValueChange = { email = it },
-                    label = { Text(stringResource(R.string.email)) },
+                    value = contact,
+                    onValueChange = { contact = it },
+                    label = { Text(stringResource(R.string.mobile_number)) },
+                    supportingText = { Text(stringResource(R.string.mobile_number_hint)) },
                     singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                     modifier = Modifier.fillMaxWidth(),
                     shape = MaterialTheme.shapes.medium,
                 )
@@ -465,12 +554,12 @@ private fun AddSupervisorDialog(state: UiState, viewModel: AppViewModel, onClose
             TextButton(
                 enabled = !busy,
                 onClick = {
-                    if (name.isBlank() || email.isBlank() || password.length < 6) {
+                    if (name.isBlank() || contact.isBlank() || password.length < 6) {
                         error = context.getString(R.string.err_supervisor_fields)
                         return@TextButton
                     }
                     busy = true
-                    viewModel.createSupervisor(name, email, password, departmentId) { err ->
+                    viewModel.createSupervisor(name, contact, password, departmentId) { err ->
                         busy = false
                         if (err == null) {
                             onClose()
