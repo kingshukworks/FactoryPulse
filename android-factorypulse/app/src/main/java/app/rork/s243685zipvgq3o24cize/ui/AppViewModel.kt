@@ -128,17 +128,28 @@ data class UiState(
      * Final inventory: ready finished goods per product / thickness / size,
      * net of what Dispatch already shipped. `ready` = Σ ready_dispatch − dispatched.
      */
-    fun finalInventory(): List<FinalStockLine> {
+    /** Batches produced on or before `asOf` (all batches when `asOf` is null). */
+    private fun batchesAsOf(asOf: String?) =
+        if (asOf == null) batches else batches.filter { it.productionDate != null && it.productionDate <= asOf }
+
+    /** Dispatches recorded on or before `asOf` by entry date (all when `asOf` is null). */
+    private fun dispatchesAsOf(asOf: String?): List<Dispatch> {
+        if (asOf == null) return dispatches
+        val dateById = entries.associate { it.id to it.entryDate }
+        return dispatches.filter { dateById[it.entryId]?.let { d -> d <= asOf } == true }
+    }
+
+    fun finalInventory(asOf: String? = null): List<FinalStockLine> {
         data class Key(val p: String, val t: Int?, val l: Double?, val w: Double?)
         val ready = mutableMapOf<Key, Int>()
         val repairing = mutableMapOf<Key, Int>()
-        batches.forEach { b ->
+        batchesAsOf(asOf).forEach { b ->
             val key = Key(b.productName.trim().lowercase(), b.thicknessMm, b.sizeLength, b.sizeWidth)
             ready[key] = (ready[key] ?: 0) + (b.readyDispatch ?: 0)
             repairing[key] = (repairing[key] ?: 0) + (b.repairingB ?: 0)
         }
         val dispatched = mutableMapOf<Key, Int>()
-        dispatches.forEach { d ->
+        dispatchesAsOf(asOf).forEach { d ->
             val key = Key(d.productName.trim().lowercase(), d.thicknessMm, d.sizeLength, d.sizeWidth)
             dispatched[key] = (dispatched[key] ?: 0) + d.qty
         }
@@ -154,10 +165,10 @@ data class UiState(
     }
 
     /** Pieces shipped out, per product / thickness / size. */
-    fun dispatchedStock(): List<DispatchLine> {
+    fun dispatchedStock(asOf: String? = null): List<DispatchLine> {
         data class Key(val p: String, val t: Int?, val l: Double?, val w: Double?)
         val totals = mutableMapOf<Key, Int>()
-        dispatches.forEach { d ->
+        dispatchesAsOf(asOf).forEach { d ->
             val key = Key(d.productName.trim().lowercase(), d.thicknessMm, d.sizeLength, d.sizeWidth)
             totals[key] = (totals[key] ?: 0) + d.qty
         }
@@ -178,10 +189,10 @@ data class UiState(
     }
 
     /** Pieces in Finishing waiting for processing, per product / thickness / size. */
-    fun processingStock(): List<ProcessLine> {
+    fun processingStock(asOf: String? = null): List<ProcessLine> {
         data class Key(val p: String, val t: Int?, val l: Double?, val w: Double?)
         val pending = mutableMapOf<Key, Int>()
-        batches.forEach { b ->
+        batchesAsOf(asOf).forEach { b ->
             val q = b.pendingProcess ?: 0
             if (q > 0) {
                 val key = Key(b.productName.trim().lowercase(), b.thicknessMm, b.sizeLength, b.sizeWidth)
@@ -909,18 +920,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 blocks.add(PdfExporter.Block.Heading("HOT PRESS LOTS - $dept / ${e.entryDate}"))
                 blocks.add(
                     PdfExporter.Block.Table(
-                        headers = listOf("Lot No", "Size", "Thk", "Ply", "Pcs", "Rej", "Sqft", "Product"),
-                        widths = floatArrayOf(58f, 72f, 42f, 40f, 40f, 38f, 52f, 82f),
+                        headers = listOf("Lot No", "Product", "Size", "Thk", "Ply", "Pressure", "Temp", "Sqft", "In"),
+                        widths = floatArrayOf(52f, 80f, 62f, 36f, 36f, 56f, 50f, 52f, 42f),
                         rows = eLots.map { l ->
                             listOf(
                                 l.lotNumber,
+                                l.productName ?: "",
                                 if (l.sizeLength != null && l.sizeWidth != null) "${fmtD(l.sizeLength)}x${fmtD(l.sizeWidth)}" else "",
                                 l.thicknessMm?.toString() ?: "",
                                 l.ply ?: "",
-                                l.totalQty.toString(),
-                                l.rejectedQty.toString(),
+                                l.pressure ?: "",
+                                l.temperature ?: "",
                                 l.sqft?.let { fmtD(it) } ?: "",
-                                l.productName ?: "",
+                                l.inTime ?: "",
                             )
                         },
                     )
@@ -929,13 +941,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             blocks.add(PdfExporter.Block.Heading("HOT PRESS PRODUCTION - $dept / ${e.entryDate}"))
             blocks.add(
                 PdfExporter.Block.Table(
-                    headers = listOf("Sl. No", "Size", "Thickness", "Pcs", "Rej", "Sqft", "Glue Line", "N.A", "Product Name"),
-                    widths = floatArrayOf(48f, 78f, 56f, 40f, 40f, 56f, 64f, 46f, 75f),
+                    headers = listOf("Sl. No", "Size", "Thk", "Ply", "Pcs", "Rej", "Sqft", "Glue Line", "N.A", "Product"),
+                    widths = floatArrayOf(44f, 72f, 50f, 34f, 38f, 36f, 52f, 58f, 40f, 70f),
                     rows = _state.value.itemsFor(e).mapIndexed { idx, item ->
                         listOf(
                             (idx + 1).toString(),
                             if (item.sizeLength != null && item.sizeWidth != null) "${fmtD(item.sizeLength)} x ${fmtD(item.sizeWidth)} ft" else "",
                             item.thicknessMm?.let { "$it mm" } ?: "",
+                            item.ply ?: "",
                             item.pcs.toString(),
                             item.rejectedPcs.toString(),
                             item.sqft?.let { fmtD(it) } ?: "",
@@ -948,6 +961,76 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             )
         }
         return blocks
+    }
+
+    /** Dated inventory report: ready / dispatched / processing as of a calendar date. */
+    fun shareInventoryPdf(asOf: String): Uri? = try {
+        val blocks = mutableListOf<PdfExporter.Block>()
+        val ready = _state.value.finalInventory(asOf).filter { it.ready > 0 }
+        blocks.add(PdfExporter.Block.Heading("READY FOR DISPATCH (AS OF $asOf)"))
+        if (ready.isEmpty()) {
+            blocks.add(PdfExporter.Block.Heading("Nothing ready."))
+        } else {
+            blocks.add(
+                PdfExporter.Block.Table(
+                    headers = listOf("Product", "Thk", "Size", "Ready", "Rep-B"),
+                    widths = floatArrayOf(160f, 60f, 90f, 70f, 70f),
+                    rows = ready.map { i ->
+                        listOf(
+                            i.productName,
+                            i.thicknessMm?.toString() ?: "",
+                            if (i.sizeLength != null && i.sizeWidth != null) "${fmtD(i.sizeLength)}x${fmtD(i.sizeWidth)}" else "",
+                            i.ready.toString(),
+                            i.repairingB.toString(),
+                        )
+                    },
+                )
+            )
+        }
+        val sent = _state.value.dispatchedStock(asOf)
+        if (sent.isNotEmpty()) {
+            blocks.add(PdfExporter.Block.Heading("DISPATCHED (UP TO $asOf)"))
+            blocks.add(
+                PdfExporter.Block.Table(
+                    headers = listOf("Product", "Thk", "Size", "Dispatched"),
+                    widths = floatArrayOf(190f, 60f, 110f, 90f),
+                    rows = sent.map { i ->
+                        listOf(
+                            i.productName,
+                            i.thicknessMm?.toString() ?: "",
+                            if (i.sizeLength != null && i.sizeWidth != null) "${fmtD(i.sizeLength)}x${fmtD(i.sizeWidth)}" else "",
+                            i.qty.toString(),
+                        )
+                    },
+                )
+            )
+        }
+        val processing = _state.value.processingStock(asOf)
+        if (processing.isNotEmpty()) {
+            blocks.add(PdfExporter.Block.Heading("WAITING FOR PROCESSING (AS OF $asOf)"))
+            blocks.add(
+                PdfExporter.Block.Table(
+                    headers = listOf("Product", "Thk", "Size", "Pending"),
+                    widths = floatArrayOf(190f, 60f, 110f, 90f),
+                    rows = processing.map { i ->
+                        listOf(
+                            i.productName,
+                            i.thicknessMm?.toString() ?: "",
+                            if (i.sizeLength != null && i.sizeWidth != null) "${fmtD(i.sizeLength)}x${fmtD(i.sizeWidth)}" else "",
+                            i.pending.toString(),
+                        )
+                    },
+                )
+            )
+        }
+        PdfExporter.writeToCache(
+            context = getApplication(),
+            title = repo.data.factory?.name ?: "FactoryPulse",
+            subtitle = "Inventory as of $asOf",
+            blocks = blocks,
+        )
+    } catch (_: Exception) {
+        null
     }
 
     fun signOut() {

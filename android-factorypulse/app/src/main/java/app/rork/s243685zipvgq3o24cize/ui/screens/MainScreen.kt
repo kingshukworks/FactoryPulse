@@ -130,7 +130,7 @@ fun MainScreen(state: UiState, viewModel: AppViewModel, onLanguageChanged: () ->
         ) {
             when (tabs[sel].route) {
                 "home" -> HomeTab(state = state, onNewEntry = { showEntry = true }, onOpenEntry = { detailClientId = it })
-                "inventory" -> InventoryTab(state = state)
+                "inventory" -> InventoryTab(state = state, viewModel = viewModel)
                 "dashboard" -> DashboardTab(state = state)
                 "reports" -> ReportsTab(state = state, viewModel = viewModel, onOpenEntry = { detailClientId = it })
                 "departments" -> DepartmentsTab(state = state, viewModel = viewModel)

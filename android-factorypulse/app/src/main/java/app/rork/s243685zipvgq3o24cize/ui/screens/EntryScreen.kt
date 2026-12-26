@@ -58,6 +58,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import app.rork.s243685zipvgq3o24cize.R
+import app.rork.s243685zipvgq3o24cize.data.CONSUMABLE_ENGLISH
 import app.rork.s243685zipvgq3o24cize.data.CONSUMABLE_KEYS
 import app.rork.s243685zipvgq3o24cize.data.Lot
 import app.rork.s243685zipvgq3o24cize.data.ProductionEntry
@@ -91,6 +92,7 @@ private val consumableLabels = mapOf(
     "hardener" to R.string.hardener,
     "liquor_ammonia" to R.string.liquor_ammonia,
     "red_oxide" to R.string.red_oxide,
+    "sp" to R.string.sp_item,
 )
 
 private fun lotDateTag(iso: String): String = try {
@@ -932,8 +934,8 @@ private fun LotFormCard(
             BigNumberField(stringResource(R.string.items_in_lot), items, onChange = { items = it })
             if (isHotPress) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    HpField(stringResource(R.string.pressure), pressure, { pressure = it }, Modifier.weight(1f))
-                    HpField(stringResource(R.string.temperature), temperature, { temperature = it }, Modifier.weight(1f))
+                    HpField(stringResource(R.string.pressure), pressure, { pressure = it }, Modifier.weight(1f), number = true)
+                    HpField(stringResource(R.string.temperature), temperature, { temperature = it }, Modifier.weight(1f), number = true)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                     HpField(stringResource(R.string.in_time), inTime, { inTime = it }, Modifier.weight(1f))
@@ -1093,6 +1095,7 @@ private fun ProductionItemsSection(
                         Text(details, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     val extras = listOfNotNull(
+                        item.ply?.let { "${stringResource(R.string.ply_label)} $it" },
                         item.glueLine?.let { "${stringResource(R.string.glue_line)} $it" },
                         item.naValue?.let { "${stringResource(R.string.na_field)} $it" },
                         item.productName?.let { "${stringResource(R.string.product_name)} $it" },
@@ -1909,7 +1912,7 @@ private fun ConsumablesChartCard(entry: ProductionEntry, canEdit: Boolean, onEdi
                     val value = entry.consumables[key] ?: return@forEach
                     Row(Modifier.fillMaxWidth()) {
                         Text(
-                            stringResource(consumableLabels[key]!!),
+                            consumableLabels[key]?.let { stringResource(it) } ?: (CONSUMABLE_ENGLISH[key] ?: key),
                             style = MaterialTheme.typography.bodyMedium,
                             modifier = Modifier.weight(1f),
                         )
@@ -1969,7 +1972,7 @@ private fun ConsumablesChartDialog(
                     OutlinedTextField(
                         value = values[key] ?: "",
                         onValueChange = { v -> values = values + (key to v) },
-                        label = { Text(stringResource(consumableLabels[key]!!)) },
+                        label = { Text(consumableLabels[key]?.let { stringResource(it) } ?: (CONSUMABLE_ENGLISH[key] ?: key)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                         shape = MaterialTheme.shapes.medium,

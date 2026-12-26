@@ -1115,13 +1115,13 @@ class Repository(private val store: LocalStore, private val api: SupabaseApi) {
         val entryId = entry.id ?: return -1
         val entryLots = data.lots.filter { it.entryId == entryId }
         if (entryLots.isEmpty()) return 0
-        data class Key(val p: String, val t: Int?, val l: Double?, val w: Double?)
+        data class Key(val p: String, val t: Int?, val l: Double?, val w: Double?, val ply: String?)
         val existingKeys = data.items.filter { it.entryId == entry.id }.map {
-            Key(it.productName?.trim()?.lowercase() ?: "", it.thicknessMm, it.sizeLength, it.sizeWidth)
+            Key(it.productName?.trim()?.lowercase() ?: "", it.thicknessMm, it.sizeLength, it.sizeWidth, it.ply)
         }.toSet()
         var created = 0
         for ((key, group) in entryLots.groupBy {
-            Key(it.productName?.trim()?.lowercase() ?: "", it.thicknessMm, it.sizeLength, it.sizeWidth)
+            Key(it.productName?.trim()?.lowercase() ?: "", it.thicknessMm, it.sizeLength, it.sizeWidth, it.ply?.trim())
         }) {
             if (key in existingKeys) continue
             val first = group.first()
@@ -1132,6 +1132,7 @@ class Repository(private val store: LocalStore, private val api: SupabaseApi) {
                 sizeLength = first.sizeLength,
                 sizeWidth = first.sizeWidth,
                 thicknessMm = first.thicknessMm,
+                ply = first.ply,
                 pcs = group.sumOf { it.totalQty },
                 rejectedPcs = group.sumOf { it.rejectedQty },
                 productName = first.productName,

@@ -263,4 +263,10 @@
     <string name="dispatched_title">ডিসপ্যাচ হয়েছে</string>
     <string name="inventory_dispatched_caption">ফ্যাক্টরি থেকে পাঠানো পিস।</string>
     <string name="inventory_empty_dispatched">এখনও কিছু ডিসপ্যাচ হয়নি।</string>
+    <string name="sp_item">S.P</string>
+    <string name="inventory_report">ইনভেন্টরি রিপোর্ট</string>
+    <string name="inventory_report_hint">তারিখ বেছে নিন এবং সেদিনের স্টকের PDF তৈরি করুন।</string>
+    <string name="inventory_report_nodate">এখনও কোনো তারিখ বেছে নেওয়া হয়নি</string>
+    <string name="pick_date">তারিখ বাছুন</string>
+    <string name="generate_report">রিপোর্ট তৈরি করুন</string>
 </resources>

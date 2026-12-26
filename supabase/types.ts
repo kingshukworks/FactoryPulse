@@ -429,6 +429,7 @@ export type Database = {
           is_demo: boolean
           na_value: string | null
           pcs: number
+          ply: string | null
           product_name: string | null
           rejected_pcs: number
           size_length: number | null
@@ -447,6 +448,7 @@ export type Database = {
           is_demo?: boolean
           na_value?: string | null
           pcs?: number
+          ply?: string | null
           product_name?: string | null
           rejected_pcs?: number
           size_length?: number | null
@@ -464,6 +466,7 @@ export type Database = {
           is_demo?: boolean
           na_value?: string | null
           pcs?: number
+          ply?: string | null
           product_name?: string | null
           rejected_pcs?: number
           size_length?: number | null

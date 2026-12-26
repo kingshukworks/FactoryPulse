@@ -263,4 +263,10 @@
     <string name="dispatched_title">Dispatched</string>
     <string name="inventory_dispatched_caption">Pieces sent out from the factory.</string>
     <string name="inventory_empty_dispatched">Nothing dispatched yet.</string>
+    <string name="sp_item">S.P</string>
+    <string name="inventory_report">Inventory report</string>
+    <string name="inventory_report_hint">Choose a date and generate a PDF of the stock on that day.</string>
+    <string name="inventory_report_nodate">No date chosen yet</string>
+    <string name="pick_date">Pick date</string>
+    <string name="generate_report">Generate report</string>
 </resources>
