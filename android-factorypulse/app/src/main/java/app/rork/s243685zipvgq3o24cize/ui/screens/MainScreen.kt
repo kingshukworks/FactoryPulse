@@ -22,7 +22,9 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SpaceDashboard
+import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.outlined.Factory
+import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Settings
@@ -108,7 +110,7 @@ fun MainScreen(state: UiState, viewModel: AppViewModel, onLanguageChanged: () ->
             }
         },
         floatingActionButton = {
-            if (tabs[sel].route != "settings" && state.departments.isNotEmpty()) {
+            if (tabs[sel].route != "settings" && tabs[sel].route != "inventory" && state.departments.isNotEmpty()) {
                 ExtendedFloatingActionButton(
                     onClick = { showEntry = true },
                     containerColor = MaterialTheme.colorScheme.primary,
@@ -128,6 +130,7 @@ fun MainScreen(state: UiState, viewModel: AppViewModel, onLanguageChanged: () ->
         ) {
             when (tabs[sel].route) {
                 "home" -> HomeTab(state = state, onNewEntry = { showEntry = true }, onOpenEntry = { detailClientId = it })
+                "inventory" -> InventoryTab(state = state)
                 "dashboard" -> DashboardTab(state = state)
                 "reports" -> ReportsTab(state = state, viewModel = viewModel, onOpenEntry = { detailClientId = it })
                 "departments" -> DepartmentsTab(state = state, viewModel = viewModel)
@@ -139,12 +142,14 @@ fun MainScreen(state: UiState, viewModel: AppViewModel, onLanguageChanged: () ->
 
 private fun rememberTabs(isOwner: Boolean): List<MainTab> = if (isOwner) listOf(
     MainTab("dashboard", R.string.tab_dashboard, Icons.Outlined.SpaceDashboard, Icons.Filled.SpaceDashboard),
+    MainTab("inventory", R.string.tab_inventory, Icons.Outlined.Inventory2, Icons.Filled.Inventory2),
     MainTab("reports", R.string.tab_reports, Icons.Outlined.ReceiptLong, Icons.Filled.ReceiptLong),
     MainTab("departments", R.string.tab_departments, Icons.Outlined.Factory, Icons.Filled.Factory),
     MainTab("settings", R.string.tab_settings, Icons.Outlined.Settings, Icons.Filled.Settings),
 ) else listOf(
     MainTab("home", R.string.tab_home, Icons.Outlined.Home, Icons.Filled.Home),
     MainTab("dashboard", R.string.tab_dashboard, Icons.Outlined.SpaceDashboard, Icons.Filled.SpaceDashboard),
+    MainTab("inventory", R.string.tab_inventory, Icons.Outlined.Inventory2, Icons.Filled.Inventory2),
     MainTab("reports", R.string.tab_reports, Icons.Outlined.ReceiptLong, Icons.Filled.ReceiptLong),
     MainTab("settings", R.string.tab_settings, Icons.Outlined.Settings, Icons.Filled.Settings),
 )

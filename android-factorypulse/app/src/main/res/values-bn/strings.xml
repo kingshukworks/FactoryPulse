@@ -230,4 +230,11 @@
     <string name="reset_password">পাসওয়ার্ড রিসেট</string>
     <string name="reset_member_share">নতুন পাসওয়ার্ড: %1$s\nসাইন ইনের জন্য এটি সদস্যকে জানিয়ে দিন।</string>
     <string name="done">হয়ে গেছে</string>
+    <string name="tab_inventory">ইনভেন্টরি</string>
+    <string name="ready_for_dispatch">ডিসপ্যাচের জন্য প্রস্তুত</string>
+    <string name="ready_for_processing">প্রসেসিংয়ের জন্য প্রস্তুত</string>
+    <string name="inventory_dispatch_caption">চূড়ান্ত চেকিং রিপোর্ট পাস করা প্রস্তুত পণ্য।</string>
+    <string name="inventory_processing_caption">ফিনিশিংয়ে চেক হয়ে অপেক্ষমাণ পিস।</string>
+    <string name="inventory_empty_dispatch">এখনও ডিসপ্যাচের জন্য প্রস্তুত কিছু নেই। চূড়ান্ত চেকিং রিপোর্টে প্রস্তুত হলে এটি দেখা যাবে।</string>
+    <string name="inventory_empty_processing">এখন প্রসেসিংয়ের অপেক্ষায় কোনো পিস নেই।</string>
 </resources>

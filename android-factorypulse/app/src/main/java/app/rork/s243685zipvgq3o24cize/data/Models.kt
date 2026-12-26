@@ -176,6 +176,15 @@ data class StockLine(
     val available: Int get() = (produced - pulled).coerceAtLeast(0)
 }
 
+/** Pieces waiting for processing, for one product / thickness / size. */
+data class ProcessLine(
+    val productName: String,
+    val thicknessMm: Int?,
+    val sizeLength: Double?,
+    val sizeWidth: Double?,
+    val pending: Int,
+)
+
 /** Ready finished goods totals for one product / thickness / size. */
 data class FinalStockLine(
     val productName: String,

@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.rork.s243685zipvgq3o24cize.Config
+import app.rork.s243685zipvgq3o24cize.data.ProcessLine
 import app.rork.s243685zipvgq3o24cize.data.isPhoneInput
 import app.rork.s243685zipvgq3o24cize.data.phoneDigits
 import app.rork.s243685zipvgq3o24cize.data.phoneEmail
@@ -128,6 +129,24 @@ data class UiState(
             FinalStockLine(
                 productName = k.p, thicknessMm = k.t, sizeLength = k.l, sizeWidth = k.w,
                 ready = r, repairingB = repairing[k] ?: 0,
+            )
+        }.sortedBy { it.productName }
+    }
+
+    /** Pieces in Finishing waiting for processing, per product / thickness / size. */
+    fun processingStock(): List<ProcessLine> {
+        data class Key(val p: String, val t: Int?, val l: Double?, val w: Double?)
+        val pending = mutableMapOf<Key, Int>()
+        batches.forEach { b ->
+            val q = b.pendingProcess ?: 0
+            if (q > 0) {
+                val key = Key(b.productName.trim().lowercase(), b.thicknessMm, b.sizeLength, b.sizeWidth)
+                pending[key] = (pending[key] ?: 0) + q
+            }
+        }
+        return pending.map { (k, q) ->
+            ProcessLine(
+                productName = k.p, thicknessMm = k.t, sizeLength = k.l, sizeWidth = k.w, pending = q,
             )
         }.sortedBy { it.productName }
     }

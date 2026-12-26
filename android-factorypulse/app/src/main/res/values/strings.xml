@@ -230,4 +230,11 @@
     <string name="reset_password">Reset password</string>
     <string name="reset_member_share">New password: %1$s\nShare it with the member so they can sign in.</string>
     <string name="done">Done</string>
+    <string name="tab_inventory">Inventory</string>
+    <string name="ready_for_dispatch">Ready for dispatch</string>
+    <string name="ready_for_processing">Ready for processing</string>
+    <string name="inventory_dispatch_caption">Finished goods that passed the final checking report.</string>
+    <string name="inventory_processing_caption">Pieces checked and waiting in Finishing.</string>
+    <string name="inventory_empty_dispatch">Nothing ready for dispatch yet. It appears when the final checking report marks pieces ready.</string>
+    <string name="inventory_empty_processing">Nothing waiting for processing right now.</string>
 </resources>
