@@ -1,5 +1,8 @@
 package app.rork.s243685zipvgq3o24cize.ui.screens
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.Button
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -332,7 +335,7 @@ fun EntryDetailScreen(state: UiState, viewModel: AppViewModel, entryClientId: St
     var chartFinalize by remember { mutableStateOf(false) }
     var showItemForm by remember { mutableStateOf(false) }
     var editingItem by remember { mutableStateOf<ProductionItem?>(null) }
-    var pullStock by remember { mutableStateOf<StockLine?>(null) }
+    var showPullFlow by remember { mutableStateOf(false) }
     var editingBatch by remember { mutableStateOf<FinishingBatch?>(null) }
 
     fun toast(res: Int) = Toast.makeText(context, context.getString(res), Toast.LENGTH_LONG).show()
@@ -394,7 +397,7 @@ fun EntryDetailScreen(state: UiState, viewModel: AppViewModel, entryClientId: St
                     viewModel = viewModel,
                     entry = entry,
                     canEdit = canEdit,
-                    onPull = { pullStock = it },
+                    onPull = { showPullFlow = true },
                     onEditBatch = { editingBatch = it },
                 )
             }
@@ -508,14 +511,14 @@ fun EntryDetailScreen(state: UiState, viewModel: AppViewModel, entryClientId: St
         )
     }
 
-    pullStock?.let { stock ->
-        PullFormCard(
+    if (showPullFlow) {
+        PullFlowCard(
+            state = state,
             entryClientId = entry.clientId,
-            stock = stock,
             viewModel = viewModel,
-            onClose = { pullStock = null },
+            onClose = { showPullFlow = false },
             onSaved = {
-                pullStock = null
+                showPullFlow = false
                 toast(R.string.entry_saved)
             },
         )
@@ -1175,11 +1178,20 @@ private fun FinishingSection(
     viewModel: AppViewModel,
     entry: ProductionEntry,
     canEdit: Boolean,
-    onPull: (StockLine) -> Unit,
+    onPull: () -> Unit,
     onEditBatch: (FinishingBatch) -> Unit,
 ) {
     val batches = state.batchesFor(entry)
     SectionTitle(stringResource(R.string.finishing_stock))
+    if (canEdit) {
+        Button(
+            onClick = onPull,
+            modifier = Modifier.fillMaxWidth().height(56.dp),
+            shape = MaterialTheme.shapes.medium,
+        ) {
+            Text(stringResource(R.string.pull_for_processing), fontWeight = FontWeight.SemiBold)
+        }
+    }
     val stock = state.hpStock()
     if (stock.isEmpty()) {
         Text(
@@ -1212,11 +1224,6 @@ private fun FinishingSection(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    if (canEdit) {
-                        TextButton(onClick = { onPull(line) }, modifier = Modifier.height(44.dp)) {
-                            Text(stringResource(R.string.pull_for_processing), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
-                        }
-                    }
                 }
             }
         }
@@ -1330,18 +1337,32 @@ private fun FinishingSection(
     }
 }
 
-/** Full-screen form: pull qty pcs of a Hot Press stock line into this shift. */
+/** Full-screen 3-step pull flow: choose a date, choose the stock, enter the pcs. */
 @Composable
-private fun PullFormCard(
+private fun PullFlowCard(
+    state: UiState,
     entryClientId: String,
-    stock: StockLine,
     viewModel: AppViewModel,
     onClose: () -> Unit,
     onSaved: () -> Unit,
 ) {
     val context = LocalContext.current
-    var qty by remember { mutableStateOf(stock.available.toString()) }
+    var step by rememberSaveable { mutableIntStateOf(1) }
+    var chosenDate by rememberSaveable { mutableStateOf<String?>(null) }
+    var chosenLine by remember { mutableStateOf<StockLine?>(null) }
+    var qty by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
+
+    val stock = state.hpStock()
+    val dates = stock.map { it.productionDate }.distinct().sortedDescending()
+    val linesForDate = chosenDate?.let { d -> stock.filter { it.productionDate == d } } ?: emptyList()
+
+    BackHandler {
+        if (step > 1) {
+            step -= 1
+            error = null
+        } else onClose()
+    }
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize()) {
@@ -1350,7 +1371,13 @@ private fun PullFormCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    stringResource(R.string.pull_for_processing),
+                    stringResource(
+                        when (step) {
+                            1 -> R.string.pull_choose_date
+                            2 -> R.string.pull_choose_stock
+                            else -> R.string.pull_for_processing
+                        }
+                    ),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f),
@@ -1366,45 +1393,111 @@ private fun PullFormCard(
                     .padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(stock.productName.replaceFirstChar { it.uppercase() }.ifEmpty { "—" }, fontWeight = FontWeight.Bold)
-                        val size = if (stock.sizeLength != null && stock.sizeWidth != null)
-                            "${fmtD(stock.sizeLength)} x ${fmtD(stock.sizeWidth)} ft" else ""
+                when (step) {
+                    1 -> if (dates.isEmpty()) {
                         Text(
-                            listOfNotNull(
-                                stock.thicknessMm?.let { "${stringResource(R.string.thickness_mm)} $it" },
-                                if (size.isNotEmpty()) size else null,
-                                "${stringResource(R.string.available)} ${stock.available}",
-                                "${stringResource(R.string.production_date)} ${displayDate(stock.productionDate)}",
-                            ).joinToString("  ·  "),
-                            style = MaterialTheme.typography.bodySmall,
+                            stringResource(R.string.no_stock),
+                            style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                    }
-                }
-                BigNumberField(stringResource(R.string.pull_qty), qty.toIntOrNull() ?: 0, onChange = { qty = if (it <= 0) "" else it.toString() })
-                error?.let {
-                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
-                }
-            }
-            BigButton(
-                text = stringResource(R.string.save_entry),
-                onClick = {
-                    val q = qty.toIntOrNull()
-                    if (q == null || q <= 0 || q > stock.available) {
-                        error = context.getString(R.string.err_pull_qty)
-                    } else {
-                        viewModel.addBatch(
-                            entryClientId, null, stock.productName, stock.thicknessMm,
-                            stock.sizeLength, stock.sizeWidth, stock.productionDate, q,
-                        ) { err ->
-                            if (err == null) onSaved() else error = err
+                    } else dates.forEach { d ->
+                        val lines = stock.filter { it.productionDate == d }
+                        Card(
+                            shape = MaterialTheme.shapes.medium,
+                            modifier = Modifier.fillMaxWidth().clickable { chosenDate = d; step = 2 },
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                        ) {
+                            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(displayDate(d), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                Text(
+                                    "${lines.sumOf { it.available }} ${stringResource(R.string.pcs_available)}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
                     }
-                },
-                modifier = Modifier.fillMaxWidth().padding(16.dp).navigationBarsPadding(),
-            )
+                    2 -> if (linesForDate.isEmpty()) {
+                        Text(
+                            stringResource(R.string.no_stock),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else linesForDate.forEach { line ->
+                        val size = if (line.sizeLength != null && line.sizeWidth != null)
+                            "${fmtD(line.sizeLength)} x ${fmtD(line.sizeWidth)} ft" else ""
+                        Card(
+                            shape = MaterialTheme.shapes.medium,
+                            modifier = Modifier.fillMaxWidth().clickable { chosenLine = line; qty = line.available.toString(); step = 3 },
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                        ) {
+                            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(
+                                    line.productName.replaceFirstChar { it.uppercase() }.ifEmpty { "—" },
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Text(
+                                    listOfNotNull(
+                                        line.thicknessMm?.let { "${stringResource(R.string.thickness_mm)} $it" },
+                                        if (size.isNotEmpty()) size else null,
+                                        "${stringResource(R.string.available)} ${line.available}",
+                                    ).joinToString("  ·  "),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                    else -> {
+                        chosenLine?.let { line ->
+                            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(line.productName.replaceFirstChar { it.uppercase() }.ifEmpty { "—" }, fontWeight = FontWeight.Bold)
+                                    val size = if (line.sizeLength != null && line.sizeWidth != null)
+                                        "${fmtD(line.sizeLength)} x ${fmtD(line.sizeWidth)} ft" else ""
+                                    Text(
+                                        listOfNotNull(
+                                            line.thicknessMm?.let { "${stringResource(R.string.thickness_mm)} $it" },
+                                            if (size.isNotEmpty()) size else null,
+                                            "${stringResource(R.string.available)} ${line.available}",
+                                            "${stringResource(R.string.production_date)} ${displayDate(line.productionDate)}",
+                                        ).joinToString("  ·  "),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
+                        BigNumberField(stringResource(R.string.pull_qty), qty.toIntOrNull() ?: 0, onChange = { qty = if (it <= 0) "" else it.toString() })
+                        error?.let {
+                            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+            }
+            if (step == 3) {
+                BigButton(
+                    text = stringResource(R.string.save_entry),
+                    onClick = {
+                        val line = chosenLine
+                        val q = qty.toIntOrNull()
+                        if (line == null || q == null || q <= 0 || q > line.available) {
+                            error = context.getString(R.string.err_pull_qty)
+                        } else {
+                            viewModel.addBatch(
+                                entryClientId, null, line.productName, line.thicknessMm,
+                                line.sizeLength, line.sizeWidth, line.productionDate, q,
+                            ) { err ->
+                                if (err == null) onSaved() else error = err
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().padding(16.dp).navigationBarsPadding(),
+                )
+            }
         }
     }
 }

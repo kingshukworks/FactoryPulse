@@ -237,4 +237,8 @@
     <string name="inventory_processing_caption">फिनिशिंग में चेक हो चुके इंतज़ार कर रहे पीस।</string>
     <string name="inventory_empty_dispatch">अभी डिस्पैच के लिए तैयार कुछ नहीं। फाइनल चेकिंग रिपोर्ट में तैयार होने पर यह दिखेगा।</string>
     <string name="inventory_empty_processing">अभी प्रोसेसिंग के लिए इंतज़ार करता कोई पीस नहीं।</string>
+    <string name="pull_choose_date">तारीख चुनें</string>
+    <string name="pull_choose_stock">स्टॉक चुनें</string>
+    <string name="pcs_available">पीस उपलब्ध</string>
+    <string name="next">आगे</string>
 </resources>
