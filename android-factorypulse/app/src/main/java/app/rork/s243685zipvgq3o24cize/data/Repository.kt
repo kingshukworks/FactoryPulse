@@ -71,6 +71,7 @@ private fun lotPayload(l: Lot): JsonObject = buildJsonObject {
     put("product_name", l.productName)
     put("glue_line", l.glueLine)
     put("na_value", l.naValue)
+    put("notes", l.notes)
     put("created_by", l.createdBy)
     put("is_demo", l.isDemo)
     put("client_id", l.clientId)
@@ -92,9 +93,28 @@ private fun batchPayload(b: FinishingBatch): JsonObject = buildJsonObject {
     put("pending_process", b.pendingProcess)
     put("ready_dispatch", b.readyDispatch)
     put("repairing_b", b.repairingB)
+    put("lot_no", b.lotNo)
+    put("notes", b.notes)
     put("created_by", b.createdBy)
     put("is_demo", b.isDemo)
     put("client_id", b.clientId)
+}
+
+private fun dispatchPayload(d: Dispatch): JsonObject = buildJsonObject {
+    put("id", d.id)
+    put("factory_id", d.factoryId)
+    put("entry_id", d.entryId)
+    put("lot_no", d.lotNo)
+    put("product_name", d.productName)
+    put("thickness_mm", d.thicknessMm)
+    put("size_length", d.sizeLength)
+    put("size_width", d.sizeWidth)
+    put("qty", d.qty)
+    put("consignee", d.consignee)
+    put("vehicle_no", d.vehicleNo)
+    put("created_by", d.createdBy)
+    put("is_demo", d.isDemo)
+    put("client_id", d.clientId)
 }
 
 private fun itemPayload(i: ProductionItem): JsonObject = buildJsonObject {
@@ -164,6 +184,9 @@ class Repository(private val store: LocalStore, private val api: SupabaseApi) {
             pendingItems = emptyList(),
             pendingBatches = emptyList(),
             pendingBatchDeletes = emptyList(),
+            dispatches = emptyList(),
+            pendingDispatches = emptyList(),
+            pendingDispatchDeletes = emptyList(),
             pendingItemDeletes = emptyList(),
             pendingEntryDeletes = emptyList(),
             pendingProfileDeletes = emptyList(),
@@ -320,6 +343,8 @@ class Repository(private val store: LocalStore, private val api: SupabaseApi) {
             syncPendingItems(token)
             syncBatchDeletes(token)
             syncPendingBatches(token)
+            syncDispatchDeletes(token)
+            syncPendingDispatches(token)
             syncEntryDeletes(token)
             syncProfileDeletes(token)
 
@@ -367,6 +392,13 @@ class Repository(private val store: LocalStore, private val api: SupabaseApi) {
                     token
                 ).map { repoJson.decodeFromJsonElement(FinishingBatch.serializer(), it.jsonObject) }
             }
+            val dispatchesD = async {
+                api.select(
+                    "dispatches",
+                    "select=*&order=created_at.asc&limit=5000&factory_id=eq.${profile.factoryId}",
+                    token
+                ).map { repoJson.decodeFromJsonElement(Dispatch.serializer(), it.jsonObject) }
+            }
             val teamD = async {
                 if (profile.isManager) api.select(
                     "profiles",
@@ -381,6 +413,7 @@ class Repository(private val store: LocalStore, private val api: SupabaseApi) {
             val serverLots = lotsD.await()
             val serverItems = itemsD.await()
             val serverBatches = batchesD.await()
+            val serverDispatches = dispatchesD.await()
             val serverTeam = teamD.await()
 
             set(
@@ -393,6 +426,7 @@ class Repository(private val store: LocalStore, private val api: SupabaseApi) {
                     lots = mergeLots(serverLots, data.lots),
                     items = mergeItems(serverItems, data.items),
                     batches = mergeBatches(serverBatches, data.batches),
+                    dispatches = mergeDispatches(serverDispatches, data.dispatches),
                 )
             )
 
@@ -426,6 +460,55 @@ class Repository(private val store: LocalStore, private val api: SupabaseApi) {
         val serverClientIds = server.map { it.clientId }.toSet()
         val localOnly = local.filter { it.clientId !in serverClientIds && it.clientId !in data.pendingBatchDeletes }
         return (localOnly + server).sortedWith(compareBy<FinishingBatch> { it.createdAt ?: "9999" }.thenBy { it.clientId })
+    }
+
+    private fun mergeDispatches(server: List<Dispatch>, local: List<Dispatch>): List<Dispatch> {
+        val serverClientIds = server.map { it.clientId }.toSet()
+        val localOnly = local.filter { it.clientId !in serverClientIds && it.clientId !in data.pendingDispatchDeletes }
+        return (localOnly + server).sortedWith(compareBy<Dispatch> { it.createdAt ?: "9999" }.thenBy { it.clientId })
+    }
+
+    private suspend fun syncPendingDispatches(token: String) {
+        val queue = data.pendingDispatches
+        if (queue.isEmpty()) return
+        val remaining = mutableListOf<Dispatch>()
+        for (d in queue) {
+            try {
+                val enriched = d.copy(
+                    factoryId = d.factoryId ?: data.profile?.factoryId,
+                    createdBy = d.createdBy ?: data.session?.userId,
+                )
+                api.insert("dispatches", JsonArray(listOf(dispatchPayload(enriched))), token)
+            } catch (e: ApiError) {
+                val msg = e.message ?: ""
+                if (msg.contains("duplicate", ignoreCase = true) || msg.contains("client_id", ignoreCase = true)) {
+                    // Already synced from another device/session — drop it.
+                } else {
+                    remaining.add(d)
+                }
+            } catch (_: Exception) {
+                remaining.add(d)
+            }
+        }
+        if (remaining.size != queue.size) {
+            set(data.copy(pendingDispatches = remaining))
+        }
+    }
+
+    private suspend fun syncDispatchDeletes(token: String) {
+        val ids = data.pendingDispatchDeletes
+        if (ids.isEmpty()) return
+        val remaining = mutableListOf<String>()
+        for (cid in ids) {
+            try {
+                api.deleteRows("dispatches", "client_id", cid, token)
+            } catch (_: Exception) {
+                remaining.add(cid)
+            }
+        }
+        if (remaining.size != ids.size) {
+            set(data.copy(pendingDispatchDeletes = remaining))
+        }
     }
 
     private suspend fun syncPendingBatches(token: String) {
@@ -718,6 +801,7 @@ class Repository(private val store: LocalStore, private val api: SupabaseApi) {
         productName: String? = null,
         glueLine: String? = null,
         naValue: String? = null,
+        notes: String? = null,
     ): Boolean {
         val entry = data.entries.firstOrNull { it.clientId == entryClientId } ?: return false
         val entryId = entry.id ?: return false
@@ -743,6 +827,7 @@ class Repository(private val store: LocalStore, private val api: SupabaseApi) {
             productName = productName?.trim()?.takeIf { it.isNotEmpty() },
             glueLine = glueLine?.trim()?.takeIf { it.isNotEmpty() },
             naValue = naValue?.trim()?.takeIf { it.isNotEmpty() },
+            notes = notes?.trim()?.takeIf { it.isNotEmpty() },
             createdBy = data.session?.userId,
             clientId = newId(),
         )
@@ -769,6 +854,7 @@ class Repository(private val store: LocalStore, private val api: SupabaseApi) {
         productName: String? = null,
         glueLine: String? = null,
         naValue: String? = null,
+        notes: String? = null,
     ): Boolean {
         val lot = data.lots.firstOrNull { it.clientId == lotClientId } ?: return false
         if (totalQty <= 0) return false
@@ -790,6 +876,7 @@ class Repository(private val store: LocalStore, private val api: SupabaseApi) {
             productName = productName?.trim()?.takeIf { it.isNotEmpty() },
             glueLine = glueLine?.trim()?.takeIf { it.isNotEmpty() },
             naValue = naValue?.trim()?.takeIf { it.isNotEmpty() },
+            notes = notes?.trim()?.takeIf { it.isNotEmpty() },
         )
         applyLotUpdate(updated)
         data.entries.firstOrNull { it.id == updated.entryId }?.let { applyEntryUpdate(recompute(it)) }
@@ -914,6 +1001,7 @@ class Repository(private val store: LocalStore, private val api: SupabaseApi) {
         sizeWidth: Double?,
         productionDate: String?,
         qtyPulled: Int,
+        lotNo: String? = null,
     ): Boolean {
         val entry = data.entries.firstOrNull { it.clientId == entryClientId } ?: return false
         val entryId = entry.id ?: return false
@@ -929,6 +1017,7 @@ class Repository(private val store: LocalStore, private val api: SupabaseApi) {
             sizeWidth = sizeWidth,
             productionDate = productionDate,
             qtyPulled = qtyPulled,
+            lotNo = lotNo?.trim()?.takeIf { it.isNotEmpty() },
             createdBy = data.session?.userId,
             clientId = newId(),
         )
@@ -945,6 +1034,8 @@ class Repository(private val store: LocalStore, private val api: SupabaseApi) {
         pendingProcess: Int?,
         readyDispatch: Int?,
         repairingB: Int?,
+        lotNo: String? = null,
+        notes: String? = null,
     ): Boolean {
         val batch = data.batches.firstOrNull { it.clientId == batchClientId } ?: return false
         val updated = batch.copy(
@@ -953,9 +1044,105 @@ class Repository(private val store: LocalStore, private val api: SupabaseApi) {
             pendingProcess = pendingProcess ?: batch.pendingProcess,
             readyDispatch = readyDispatch ?: batch.readyDispatch,
             repairingB = repairingB ?: batch.repairingB,
+            lotNo = lotNo ?: batch.lotNo,
+            notes = notes ?: batch.notes,
         )
         applyBatchUpdate(updated)
         return true
+    }
+
+    /** Record a dispatch against a finishing lot (product details follow the lot). */
+    suspend fun addDispatch(
+        entryClientId: String,
+        lotNo: String,
+        qty: Int,
+        consignee: String?,
+        vehicleNo: String?,
+    ): Boolean {
+        val entry = data.entries.firstOrNull { it.clientId == entryClientId } ?: return false
+        val entryId = entry.id ?: return false
+        val lot = lotNo.trim()
+        if (lot.isEmpty() || qty <= 0) return false
+        val source = data.batches.firstOrNull { it.lotNo?.trim()?.equals(lot, ignoreCase = true) == true }
+        val d = Dispatch(
+            id = newId(),
+            factoryId = entry.factoryId ?: data.profile?.factoryId,
+            entryId = entryId,
+            lotNo = lot,
+            productName = source?.productName ?: "",
+            thicknessMm = source?.thicknessMm,
+            sizeLength = source?.sizeLength,
+            sizeWidth = source?.sizeWidth,
+            qty = qty,
+            consignee = consignee?.trim()?.takeIf { it.isNotEmpty() },
+            vehicleNo = vehicleNo?.trim()?.takeIf { it.isNotEmpty() },
+            createdBy = data.session?.userId,
+            clientId = newId(),
+        )
+        set(data.copy(dispatches = data.dispatches + d))
+        val queue = data.pendingDispatches.filter { it.clientId != d.clientId } + d
+        set(data.copy(pendingDispatches = queue))
+        try {
+            withAuth { syncPendingDispatches(it) }
+        } catch (_: Exception) {
+            // Offline: stays queued and syncs later.
+        }
+        return true
+    }
+
+    suspend fun deleteDispatch(dispatchClientId: String) {
+        val d = data.dispatches.firstOrNull { it.clientId == dispatchClientId } ?: return
+        set(
+            data.copy(
+                dispatches = data.dispatches.filter { it.clientId != dispatchClientId },
+                pendingDispatches = data.pendingDispatches.filter { it.clientId != dispatchClientId },
+                pendingDispatchDeletes = data.pendingDispatchDeletes + dispatchClientId,
+            )
+        )
+        try {
+            withAuth { syncDispatchDeletes(it) }
+        } catch (_: Exception) {
+        }
+    }
+
+    /**
+     * Auto-generate end-of-day items from the entry's lots: lots are grouped by
+     * product / thickness / size and the pcs summed. Groups already covered by
+     * an existing EOD row are skipped. Returns the number of rows created.
+     */
+    suspend fun generateEodItems(entryClientId: String): Int {
+        val entry = data.entries.firstOrNull { it.clientId == entryClientId } ?: return -1
+        val entryId = entry.id ?: return -1
+        val entryLots = data.lots.filter { it.entryId == entryId }
+        if (entryLots.isEmpty()) return 0
+        data class Key(val p: String, val t: Int?, val l: Double?, val w: Double?)
+        val existingKeys = data.items.filter { it.entryId == entry.id }.map {
+            Key(it.productName?.trim()?.lowercase() ?: "", it.thicknessMm, it.sizeLength, it.sizeWidth)
+        }.toSet()
+        var created = 0
+        for ((key, group) in entryLots.groupBy {
+            Key(it.productName?.trim()?.lowercase() ?: "", it.thicknessMm, it.sizeLength, it.sizeWidth)
+        }) {
+            if (key in existingKeys) continue
+            val first = group.first()
+            val item = ProductionItem(
+                id = newId(),
+                factoryId = entry.factoryId ?: data.profile?.factoryId,
+                entryId = entryId,
+                sizeLength = first.sizeLength,
+                sizeWidth = first.sizeWidth,
+                thicknessMm = first.thicknessMm,
+                pcs = group.sumOf { it.totalQty },
+                rejectedPcs = group.sumOf { it.rejectedQty },
+                productName = first.productName,
+                createdBy = data.session?.userId,
+                clientId = newId(),
+            )
+            set(data.copy(items = data.items + item))
+            applyItemUpdate(item)
+            created++
+        }
+        return created
     }
 
     suspend fun deleteBatch(batchClientId: String) {
@@ -1002,6 +1189,8 @@ class Repository(private val store: LocalStore, private val api: SupabaseApi) {
                 pendingItems = data.pendingItems.filter { it.entryId != entry.id },
                 batches = data.batches.filter { it.entryId != entry.id },
                 pendingBatches = data.pendingBatches.filter { it.entryId != entry.id },
+                dispatches = data.dispatches.filter { it.entryId != entry.id },
+                pendingDispatches = data.pendingDispatches.filter { it.entryId != entry.id },
                 pendingEntryDeletes = data.pendingEntryDeletes + entryClientId,
             )
         )
@@ -1152,6 +1341,7 @@ class Repository(private val store: LocalStore, private val api: SupabaseApi) {
                 api.deleteRows("lots", "is_demo", "true", token)
                 api.deleteRows("production_items", "is_demo", "true", token)
                 api.deleteRows("finishing_batches", "is_demo", "true", token)
+                api.deleteRows("dispatches", "is_demo", "true", token)
                 api.deleteRows("production_entries", "is_demo", "true", token)
             }
         } catch (_: Exception) {
@@ -1163,6 +1353,8 @@ class Repository(private val store: LocalStore, private val api: SupabaseApi) {
                 pendingLots = data.pendingLots.filter { !it.isDemo },
                 items = data.items.filter { !it.isDemo },
                 batches = data.batches.filter { !it.isDemo },
+                dispatches = data.dispatches.filter { !it.isDemo },
+                pendingDispatches = data.pendingDispatches.filter { !it.isDemo },
                 demoSeeded = true,
             )
         )

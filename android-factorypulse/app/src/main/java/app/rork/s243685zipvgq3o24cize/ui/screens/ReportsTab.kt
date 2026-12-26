@@ -28,6 +28,10 @@ import androidx.compose.material.icons.outlined.HourglassTop
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DateRangePicker
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.rememberDateRangePickerState
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -53,22 +57,32 @@ import app.rork.s243685zipvgq3o24cize.ui.AppViewModel
 import app.rork.s243685zipvgq3o24cize.ui.UiState
 import app.rork.s243685zipvgq3o24cize.ui.components.BigButton
 import app.rork.s243685zipvgq3o24cize.ui.components.DemoBadge
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 internal fun ReportsTab(state: UiState, viewModel: AppViewModel, onOpenEntry: (String) -> Unit) {
     val context = LocalContext.current
     var period by rememberSaveable { mutableStateOf("today") }
     var pickedDept by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedDate by rememberSaveable { mutableStateOf(LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE)) }
+    var customFrom by rememberSaveable { mutableStateOf<String?>(null) }
+    var customTo by rememberSaveable { mutableStateOf<String?>(null) }
+    var showRangePicker by remember { mutableStateOf(false) }
     var showShareDialog by remember { mutableStateOf(false) }
 
     val today = LocalDate.now()
+    fun parseOrNull(raw: String?): LocalDate? = raw?.let { r -> runCatching { LocalDate.parse(r) }.getOrNull() }
     val (from, to) = when (period) {
         "week" -> today.minusDays(6) to today
         "month" -> today.minusDays(29) to today
+        "custom" -> {
+            val f = parseOrNull(customFrom) ?: today
+            f to (parseOrNull(customTo) ?: f)
+        }
         else -> LocalDate.parse(selectedDate) to LocalDate.parse(selectedDate)
     }
     val fromIso = from.format(DateTimeFormatter.ISO_LOCAL_DATE)
@@ -105,35 +119,16 @@ internal fun ReportsTab(state: UiState, viewModel: AppViewModel, onOpenEntry: (S
                 deptId = effectiveDept,
                 onDeptChange = { pickedDept = it },
                 departments = state.allowedDepartments,
+                showCustom = true,
             )
         }
-        item {
-            val inv = state.finalInventory()
-            if (inv.isNotEmpty()) {
-                Card(shape = MaterialTheme.shapes.large) {
-                    Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            stringResource(R.string.final_inventory),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                        inv.forEach { line ->
-                            val size = if (line.sizeLength != null && line.sizeWidth != null)
-                                "${line.sizeLength} x ${line.sizeWidth} ft" else ""
-                            Text(
-                                listOfNotNull(
-                                    line.productName.replaceFirstChar { it.uppercase() }.ifEmpty { null },
-                                    line.thicknessMm?.let { "${stringResource(R.string.thickness_mm)} $it" },
-                                    size.ifEmpty { null },
-                                    "${stringResource(R.string.ready_dispatch)} ${line.ready}",
-                                ).joinToString("  ·  "),
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                        }
-                    }
-                }
+        if (period == "custom" && customFrom == null) {
+            item {
+                BigButton(
+                    text = stringResource(R.string.select_date_range),
+                    onClick = { showRangePicker = true },
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
         item {
@@ -208,6 +203,40 @@ internal fun ReportsTab(state: UiState, viewModel: AppViewModel, onOpenEntry: (S
                     onClick = { onOpenEntry(entry.clientId) },
                 )
             }
+        }
+    }
+
+    if (showRangePicker) {
+        val rangeState = rememberDateRangePickerState()
+        DatePickerDialog(
+            onDismissRequest = { showRangePicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val start = rangeState.selectedStartDateMillis
+                        if (start != null) {
+                            customFrom = Instant.ofEpochMilli(start).atZone(ZoneId.systemDefault())
+                                .toLocalDate().format(DateTimeFormatter.ISO_LOCAL_DATE)
+                            customTo = rangeState.selectedEndDateMillis?.let { end ->
+                                Instant.ofEpochMilli(end).atZone(ZoneId.systemDefault())
+                                    .toLocalDate().format(DateTimeFormatter.ISO_LOCAL_DATE)
+                            }
+                            period = "custom"
+                        }
+                        showRangePicker = false
+                    },
+                    enabled = rangeState.selectedStartDateMillis != null,
+                ) {
+                    Text(stringResource(R.string.save_entry), fontWeight = FontWeight.SemiBold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRangePicker = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        ) {
+            DateRangePicker(state = rangeState, showModeToggle = false)
         }
     }
 

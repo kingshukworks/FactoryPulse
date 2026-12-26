@@ -46,7 +46,7 @@ object CsvExporter {
         }
         if (hpEntries.isNotEmpty()) {
             sb.append("\r\n*HOT PRESS PRODUCTION*\r\n")
-            sb.append("Date,Department,Lot No,Size (ft),Thickness (mm),Ply,Pcs,Sqft,Pressure,Temperature,In,Out,Product Name\r\n")
+            sb.append("Date,Department,Lot No,Size (ft),Thickness (mm),Ply,Pcs,Sqft,Pressure,Temperature,In,Out,Product Name,Notes\r\n")
             for (e in hpEntries) {
                 val dept = departmentNames[e.departmentId] ?: ""
                 lots.filter { it.entryId == e.id }.forEach { l ->
@@ -58,7 +58,7 @@ object CsvExporter {
                             l.thicknessMm?.toString() ?: "", l.ply ?: "", l.totalQty.toString(),
                             l.sqft?.let { String.format("%.2f", it) } ?: "",
                             l.pressure ?: "", l.temperature ?: "", l.inTime ?: "", l.outTime ?: "",
-                            l.productName ?: "",
+                            l.productName ?: "", l.notes ?: "",
                         ).joinToString(",") { escape(it) }
                     )
                 }

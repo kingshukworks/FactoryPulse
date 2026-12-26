@@ -241,4 +241,26 @@
     <string name="pull_choose_stock">Choose the stock</string>
     <string name="pcs_available">pcs available</string>
     <string name="next">Next</string>
+
+    <!-- v2.0: dispatch workflow, auto-calculated checks, custom date range -->
+    <string name="lot_no">Lot No</string>
+    <string name="lot_no_optional">Lot No (optional)</string>
+    <string name="lot_notes_hint">Note (RF / reface etc.)</string>
+    <string name="pending_auto_hint">Pending for process is calculated automatically: Pulled − Bocket − Ready − Repairing.</string>
+    <string name="dispatch_log">Dispatch log</string>
+    <string name="record_dispatch">Record dispatch</string>
+    <string name="dispatch_qty">Qty to dispatch</string>
+    <string name="consignee">To (consignee)</string>
+    <string name="vehicle_no">Vehicle No</string>
+    <string name="no_dispatches">No dispatches recorded yet.</string>
+    <string name="err_dispatch_lot">Enter the lot number to dispatch</string>
+    <string name="err_dispatch_qty">Enter a quantity between 1 and the ready pieces of this lot</string>
+    <string name="auto_generate_eod">Auto-generate EOD items from lots</string>
+    <string name="eod_generated">%1$d EOD rows created</string>
+    <string name="eod_none">Nothing to add — EOD items already cover the lots</string>
+    <string name="custom_range">Custom</string>
+    <string name="select_date_range">Select date range</string>
+    <string name="dispatched_title">Dispatched</string>
+    <string name="inventory_dispatched_caption">Pieces sent out from the factory.</string>
+    <string name="inventory_empty_dispatched">Nothing dispatched yet.</string>
 </resources>

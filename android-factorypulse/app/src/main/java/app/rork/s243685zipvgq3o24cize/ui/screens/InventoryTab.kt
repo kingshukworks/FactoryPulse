@@ -11,6 +11,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -38,8 +39,9 @@ private fun title(p: String, t: Int?, l: Double?, w: Double?): String =
 /** Inventory for everyone: ready finished goods first, then pieces waiting for processing. */
 @Composable
 fun InventoryTab(state: UiState) {
-    val dispatch = state.finalInventory()
-    val processing = state.processingStock()
+    val dispatch = remember(state.batches, state.dispatches) { state.finalInventory().filter { it.ready > 0 } }
+    val processing = remember(state.batches) { state.processingStock() }
+    val dispatched = remember(state.dispatches) { state.dispatchedStock() }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -66,6 +68,21 @@ fun InventoryTab(state: UiState) {
             item { EmptyNote(stringResource(R.string.inventory_empty_dispatch)) }
         } else {
             item { StockCard(lines = dispatch.sumOf { it.ready }, rows = dispatch.map { StockRow(title(it.productName, it.thicknessMm, it.sizeLength, it.sizeWidth), "${it.ready} pcs") }) }
+        }
+
+        item { androidx.compose.foundation.layout.Spacer(Modifier.height(4.dp)) }
+        item { SectionTitle(stringResource(R.string.dispatched_title)) }
+        item {
+            Text(
+                stringResource(R.string.inventory_dispatched_caption),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (dispatched.isEmpty()) {
+            item { EmptyNote(stringResource(R.string.inventory_empty_dispatched)) }
+        } else {
+            item { StockCard(lines = dispatched.sumOf { it.qty }, rows = dispatched.map { StockRow(title(it.productName, it.thicknessMm, it.sizeLength, it.sizeWidth), "${it.qty} pcs") }) }
         }
 
         item { androidx.compose.foundation.layout.Spacer(Modifier.height(4.dp)) }

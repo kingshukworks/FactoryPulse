@@ -192,6 +192,7 @@ internal fun FilterBar(
     deptId: String?,
     onDeptChange: (String?) -> Unit,
     departments: List<app.rork.s243685zipvgq3o24cize.data.Department>,
+    showCustom: Boolean = false,
 ) {
     var periodMenu by remember { mutableStateOf(false) }
     var deptMenu by remember { mutableStateOf(false) }
@@ -199,6 +200,7 @@ internal fun FilterBar(
         when (period) {
             "week" -> R.string.period_7d
             "month" -> R.string.period_30d
+            "custom" -> R.string.custom_range
             else -> R.string.period_today
         }
     )
@@ -228,6 +230,12 @@ internal fun FilterBar(
                     text = { Text(stringResource(R.string.period_30d)) },
                     onClick = { onPeriodChange("month"); periodMenu = false },
                 )
+                if (showCustom) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.custom_range)) },
+                        onClick = { onPeriodChange("custom"); periodMenu = false },
+                    )
+                }
             }
         }
         if (departments.size > 1) {

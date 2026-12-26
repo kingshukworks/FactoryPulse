@@ -325,6 +325,7 @@ fun EntryDetailScreen(state: UiState, viewModel: AppViewModel, entryClientId: St
     val dept = state.departments.firstOrNull { it.id == entry.departmentId }
     val deptName = dept?.name ?: ""
     val isHotPress = dept?.isHotPress == true
+    val isDispatch = dept?.isDispatch == true
     val lots = state.lotsFor(entry)
 
     var showLotForm by remember { mutableStateOf(false) }
@@ -337,6 +338,7 @@ fun EntryDetailScreen(state: UiState, viewModel: AppViewModel, entryClientId: St
     var editingItem by remember { mutableStateOf<ProductionItem?>(null) }
     var showPullFlow by remember { mutableStateOf(false) }
     var editingBatch by remember { mutableStateOf<FinishingBatch?>(null) }
+    var showDispatchForm by remember { mutableStateOf(false) }
 
     fun toast(res: Int) = Toast.makeText(context, context.getString(res), Toast.LENGTH_LONG).show()
 
@@ -389,7 +391,19 @@ fun EntryDetailScreen(state: UiState, viewModel: AppViewModel, entryClientId: St
 
             ProgressCard(entry, lots.size)
 
-            PlanSection(state, viewModel, entry, canEdit)
+            if (!isDispatch) {
+                PlanSection(state, viewModel, entry, canEdit)
+            }
+
+            if (isDispatch) {
+                DispatchSection(
+                    state = state,
+                    viewModel = viewModel,
+                    entry = entry,
+                    canEdit = canEdit,
+                    onAdd = { showDispatchForm = true },
+                )
+            }
 
             if (dept?.isFinishing == true) {
                 FinishingSection(
@@ -418,22 +432,29 @@ fun EntryDetailScreen(state: UiState, viewModel: AppViewModel, entryClientId: St
                         viewModel.deleteItem(it.clientId)
                         toast(R.string.item_deleted)
                     },
+                    onAutoGenerate = {
+                        viewModel.generateEodItems(entry.clientId) { n ->
+                            if (n > 0) {
+                                Toast.makeText(context, context.getString(R.string.eod_generated, n), Toast.LENGTH_LONG).show()
+                            } else toast(R.string.eod_none)
+                        }
+                    },
                 )
             }
 
-            if (dept?.isFinishing != true) Row(verticalAlignment = Alignment.CenterVertically) {
+            if (dept?.isFinishing != true && !isDispatch) Row(verticalAlignment = Alignment.CenterVertically) {
                 SectionTitle(stringResource(R.string.lots))
                 Spacer(Modifier.weight(1f))
                 if (entry.isDemo) DemoBadge()
             }
-            if (dept?.isFinishing != true && lots.isEmpty()) {
+            if (dept?.isFinishing != true && !isDispatch && lots.isEmpty()) {
                 Text(
                     stringResource(R.string.no_lots),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else {
-                if (dept?.isFinishing != true) lots.forEach { lot ->
+                if (dept?.isFinishing != true && !isDispatch) lots.forEach { lot ->
                     LotRow(
                         lot = lot,
                         isHotPress = isHotPress,
@@ -447,7 +468,7 @@ fun EntryDetailScreen(state: UiState, viewModel: AppViewModel, entryClientId: St
                     )
                 }
             }
-            if (canEdit) {
+            if (canEdit && !isDispatch) {
                 BigButton(
                     text = stringResource(R.string.add_lot),
                     onClick = { editingLot = null; showLotForm = true },
@@ -519,6 +540,19 @@ fun EntryDetailScreen(state: UiState, viewModel: AppViewModel, entryClientId: St
             onClose = { showPullFlow = false },
             onSaved = {
                 showPullFlow = false
+                toast(R.string.entry_saved)
+            },
+        )
+    }
+
+    if (showDispatchForm) {
+        DispatchFormCard(
+            state = state,
+            viewModel = viewModel,
+            entry = entry,
+            onClose = { showDispatchForm = false },
+            onSaved = {
+                showDispatchForm = false
                 toast(R.string.entry_saved)
             },
         )
@@ -850,6 +884,7 @@ private fun LotFormCard(
     var productName by remember(editing?.clientId) { mutableStateOf(editing?.productName ?: "") }
     var glueLine by remember(editing?.clientId) { mutableStateOf(editing?.glueLine ?: "") }
     var naValue by remember(editing?.clientId) { mutableStateOf(editing?.naValue ?: "") }
+    var notesVal by remember(editing?.clientId) { mutableStateOf(editing?.notes ?: "") }
     var error by remember { mutableStateOf<String?>(null) }
     val good = (items - rejected).coerceAtLeast(0)
 
@@ -913,6 +948,14 @@ private fun LotFormCard(
                     HpField(stringResource(R.string.glue_line), glueLine, { glueLine = it }, Modifier.weight(1f))
                     HpField(stringResource(R.string.na_field), naValue, { naValue = it }, Modifier.weight(1f))
                 }
+                OutlinedTextField(
+                    value = notesVal,
+                    onValueChange = { notesVal = it },
+                    label = { Text(stringResource(R.string.lot_notes_hint)) },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.medium,
+                    minLines = 1,
+                )
                 val sqftPreview = lengthFt.toDoubleOrNull()?.let { l ->
                     widthFt.toDoubleOrNull()?.let { w -> l * w * items }
                 }
@@ -959,6 +1002,7 @@ private fun LotFormCard(
                                     entry.clientId, lotNo, items, rej, reason,
                                     len, wid, thick, ply, pressure, temperature,
                                     inTime, outTime, productName,
+                                    notes = notesVal.trim().takeIf { it.isNotEmpty() },
                                 ) { err ->
                                     if (err == null) onSaved() else error = err
                                 }
@@ -967,6 +1011,7 @@ private fun LotFormCard(
                                     editing.clientId, lotNo, items, rej, reason,
                                     len, wid, thick, ply, pressure, temperature,
                                     inTime, outTime, productName,
+                                    notes = notesVal.trim().takeIf { it.isNotEmpty() },
                                 ) { err ->
                                     if (err == null) onSaved() else error = err
                                 }
@@ -988,6 +1033,7 @@ private fun ProductionItemsSection(
     onAdd: () -> Unit,
     onEdit: (ProductionItem) -> Unit,
     onDelete: (ProductionItem) -> Unit,
+    onAutoGenerate: (() -> Unit)? = null,
 ) {
     SectionTitle(stringResource(R.string.production_items))
     Text(
@@ -1057,6 +1103,13 @@ private fun ProductionItemsSection(
                 }
             }
         }
+    }
+    if (canEdit && onAutoGenerate != null) {
+        BigButton(
+            text = stringResource(R.string.auto_generate_eod),
+            onClick = onAutoGenerate,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
     if (canEdit) {
         BigButton(
@@ -1192,7 +1245,7 @@ private fun FinishingSection(
             Text(stringResource(R.string.pull_for_processing), fontWeight = FontWeight.SemiBold)
         }
     }
-    val stock = state.hpStock()
+    val stock = remember(state.items, state.entries, state.batches) { state.hpStock() }
     if (stock.isEmpty()) {
         Text(
             stringResource(R.string.no_stock),
@@ -1270,6 +1323,7 @@ private fun FinishingSection(
                     Text(
                         listOfNotNull(
                             "${stringResource(R.string.pulled)} ${batch.qtyPulled}",
+                            batch.lotNo?.takeIf { it.isNotEmpty() }?.let { "${stringResource(R.string.lot_no)} $it" },
                             batch.thicknessMm?.let { "${stringResource(R.string.thickness_mm)} $it" },
                             if (size.isNotEmpty()) size else null,
                             batch.productionDate?.let { "${stringResource(R.string.production_date)} ${displayDate(it)}" },
@@ -1311,7 +1365,7 @@ private fun FinishingSection(
         }
     }
 
-    val inventory = state.finalInventory()
+    val inventory = remember(state.batches, state.dispatches) { state.finalInventory() }
     if (inventory.isNotEmpty()) {
         SectionTitle(stringResource(R.string.final_inventory))
         Card(
@@ -1337,6 +1391,182 @@ private fun FinishingSection(
     }
 }
 
+/** Dispatch department: the dispatch log for this shift + a button to record one. */
+@Composable
+private fun DispatchSection(
+    state: UiState,
+    viewModel: AppViewModel,
+    entry: ProductionEntry,
+    canEdit: Boolean,
+    onAdd: () -> Unit,
+) {
+    val rows = remember(state.dispatches, entry.clientId) { state.dispatchesFor(entry) }
+    SectionTitle(stringResource(R.string.dispatch_log))
+    if (rows.isEmpty()) {
+        Text(
+            stringResource(R.string.no_dispatches),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    } else {
+        rows.forEachIndexed { index, d ->
+            Card(
+                shape = MaterialTheme.shapes.medium,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+            ) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "#${index + 1}  ${stringResource(R.string.lot_no)} ${d.lotNo}",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (d.clientId in state.pendingDispatchIds) {
+                            Text(
+                                stringResource(R.string.pending_sync),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.tertiary,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                        if (canEdit) {
+                            TextButton(onClick = { viewModel.deleteDispatch(d.clientId) }, modifier = Modifier.height(40.dp)) {
+                                Icon(Icons.Filled.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                            }
+                        }
+                    }
+                    val size = if (d.sizeLength != null && d.sizeWidth != null)
+                        "${fmtD(d.sizeLength)} x ${fmtD(d.sizeWidth)} ft" else ""
+                    Text(
+                        listOfNotNull(
+                            d.productName.replaceFirstChar { it.uppercase() }.ifEmpty { null },
+                            d.thicknessMm?.let { "${stringResource(R.string.thickness_mm)} $it" },
+                            size.ifEmpty { null },
+                            "${stringResource(R.string.dispatch_qty)} ${d.qty}",
+                        ).joinToString("  ·  "),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    val extras = listOfNotNull(
+                        d.consignee?.let { "${stringResource(R.string.consignee)} $it" },
+                        d.vehicleNo?.let { "${stringResource(R.string.vehicle_no)} $it" },
+                    ).joinToString("  ·  ")
+                    if (extras.isNotEmpty()) {
+                        Text(extras, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+    }
+    if (canEdit) {
+        BigButton(
+            text = stringResource(R.string.record_dispatch),
+            onClick = onAdd,
+            icon = Icons.Filled.Add,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+/** Full-screen form to record one dispatch against a finishing lot. */
+@Composable
+private fun DispatchFormCard(
+    state: UiState,
+    viewModel: AppViewModel,
+    entry: ProductionEntry,
+    onClose: () -> Unit,
+    onSaved: () -> Unit,
+) {
+    val context = LocalContext.current
+    var lotNo by rememberSaveable { mutableStateOf("") }
+    var qty by rememberSaveable { mutableStateOf("") }
+    var consignee by rememberSaveable { mutableStateOf("") }
+    var vehicle by rememberSaveable { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    val knownLots = remember(state.batches) {
+        state.batches.mapNotNull { b -> b.lotNo?.trim()?.takeIf { it.isNotEmpty() } }
+            .distinctBy { it.lowercase() }
+            .sorted()
+    }
+    val avail = state.lotReady(lotNo)
+
+    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(Modifier.fillMaxSize()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    stringResource(R.string.record_dispatch),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = onClose, modifier = Modifier.height(48.dp)) {
+                    Text(stringResource(R.string.cancel), fontWeight = FontWeight.SemiBold)
+                }
+            }
+            Column(
+                Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                OutlinedTextField(
+                    value = lotNo,
+                    onValueChange = { lotNo = it },
+                    label = { Text(stringResource(R.string.lot_no)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.medium,
+                )
+                if (knownLots.isNotEmpty()) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        knownLots.forEach { lot ->
+                            FilterChip(
+                                selected = lotNo.equals(lot, ignoreCase = true),
+                                onClick = { lotNo = lot },
+                                label = { Text(lot) },
+                                modifier = Modifier.height(40.dp),
+                            )
+                        }
+                    }
+                }
+                Text(
+                    "${stringResource(R.string.ready_dispatch)}: $avail ${stringResource(R.string.pcs)}",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                BigNumberField(stringResource(R.string.dispatch_qty), qty.toIntOrNull() ?: 0, onChange = { qty = if (it <= 0) "" else it.toString() })
+                HpField(stringResource(R.string.consignee), consignee, { consignee = it }, Modifier.fillMaxWidth())
+                HpField(stringResource(R.string.vehicle_no), vehicle, { vehicle = it }, Modifier.fillMaxWidth())
+                error?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            BigButton(
+                text = stringResource(R.string.save_entry),
+                onClick = {
+                    val q = qty.toIntOrNull()
+                    when {
+                        lotNo.trim().isEmpty() -> error = context.getString(R.string.err_dispatch_lot)
+                        q == null || q <= 0 || q > avail -> error = context.getString(R.string.err_dispatch_qty)
+                        else -> viewModel.addDispatch(entry.clientId, lotNo, q, consignee, vehicle) { err ->
+                            if (err == null) onSaved() else error = err
+                        }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth().padding(16.dp).navigationBarsPadding(),
+            )
+        }
+    }
+}
+
 /** Full-screen 3-step pull flow: choose a date, choose the stock, enter the pcs. */
 @Composable
 private fun PullFlowCard(
@@ -1351,6 +1581,7 @@ private fun PullFlowCard(
     var chosenDate by rememberSaveable { mutableStateOf<String?>(null) }
     var chosenLine by remember { mutableStateOf<StockLine?>(null) }
     var qty by remember { mutableStateOf("") }
+    var lotNo by rememberSaveable { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
 
     val stock = state.hpStock()
@@ -1472,6 +1703,14 @@ private fun PullFlowCard(
                             }
                         }
                         BigNumberField(stringResource(R.string.pull_qty), qty.toIntOrNull() ?: 0, onChange = { qty = if (it <= 0) "" else it.toString() })
+                        OutlinedTextField(
+                            value = lotNo,
+                            onValueChange = { lotNo = it },
+                            label = { Text(stringResource(R.string.lot_no_optional)) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = MaterialTheme.shapes.medium,
+                        )
                         error?.let {
                             Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
                         }
@@ -1490,6 +1729,7 @@ private fun PullFlowCard(
                             viewModel.addBatch(
                                 entryClientId, null, line.productName, line.thicknessMm,
                                 line.sizeLength, line.sizeWidth, line.productionDate, q,
+                                lotNo = lotNo.trim().takeIf { it.isNotEmpty() },
                             ) { err ->
                                 if (err == null) onSaved() else error = err
                             }
@@ -1512,10 +1752,16 @@ private fun BatchFormCard(
 ) {
     var bocket by remember(batch.clientId) { mutableStateOf(batch.bocketPcs?.let { if (it == 0) "" else it.toString() } ?: "") }
     var thickness by remember(batch.clientId) { mutableStateOf(batch.checkThickness ?: "") }
-    var pending by remember(batch.clientId) { mutableStateOf(batch.pendingProcess?.let { if (it == 0) "" else it.toString() } ?: "") }
     var ready by remember(batch.clientId) { mutableStateOf(batch.readyDispatch?.let { if (it == 0) "" else it.toString() } ?: "") }
     var repairing by remember(batch.clientId) { mutableStateOf(batch.repairingB?.let { if (it == 0) "" else it.toString() } ?: "") }
+    var lotNo by remember(batch.clientId) { mutableStateOf(batch.lotNo ?: "") }
+    var notesVal by remember(batch.clientId) { mutableStateOf(batch.notes ?: "") }
     var error by remember { mutableStateOf<String?>(null) }
+
+    // Pending for process is derived: Pulled − Bocket − Ready − Repairing.
+    val pendingAuto = batch.qtyPulled -
+        ((bocket.toIntOrNull() ?: 0) + (ready.toIntOrNull() ?: 0) + (repairing.toIntOrNull() ?: 0))
+    val pendingShown = pendingAuto.coerceAtLeast(0).toString()
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize()) {
@@ -1553,7 +1799,20 @@ private fun BatchFormCard(
                 )
                 HpField(stringResource(R.string.bocket_pcs), bocket, { bocket = it }, Modifier.fillMaxWidth(), number = true)
                 HpField(stringResource(R.string.check_thickness), thickness, { thickness = it }, Modifier.fillMaxWidth())
-                HpField(stringResource(R.string.pending_process), pending, { pending = it }, Modifier.fillMaxWidth(), number = true)
+                OutlinedTextField(
+                    value = pendingShown,
+                    onValueChange = {},
+                    label = { Text(stringResource(R.string.pending_process)) },
+                    readOnly = true,
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.medium,
+                )
+                Text(
+                    stringResource(R.string.pending_auto_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 Text(
                     stringResource(R.string.final_checking),
                     style = MaterialTheme.typography.labelLarge,
@@ -1562,6 +1821,15 @@ private fun BatchFormCard(
                 )
                 HpField(stringResource(R.string.ready_dispatch), ready, { ready = it }, Modifier.fillMaxWidth(), number = true)
                 HpField(stringResource(R.string.repairing_b), repairing, { repairing = it }, Modifier.fillMaxWidth(), number = true)
+                HpField(stringResource(R.string.lot_no), lotNo, { lotNo = it }, Modifier.fillMaxWidth())
+                OutlinedTextField(
+                    value = notesVal,
+                    onValueChange = { notesVal = it },
+                    label = { Text(stringResource(R.string.notes)) },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.medium,
+                    minLines = 1,
+                )
                 error?.let {
                     Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
                 }
@@ -1573,9 +1841,11 @@ private fun BatchFormCard(
                         batch.clientId,
                         bocket.toIntOrNull(),
                         thickness.trim().takeIf { it.isNotEmpty() },
-                        pending.toIntOrNull(),
+                        pendingAuto.coerceAtLeast(0),
                         ready.toIntOrNull(),
                         repairing.toIntOrNull(),
+                        lotNo = lotNo.trim().takeIf { it.isNotEmpty() },
+                        notes = notesVal.trim().takeIf { it.isNotEmpty() },
                     ) { err ->
                         if (err == null) onSaved() else error = err
                     }

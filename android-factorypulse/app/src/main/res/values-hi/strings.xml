@@ -241,4 +241,26 @@
     <string name="pull_choose_stock">स्टॉक चुनें</string>
     <string name="pcs_available">पीस उपलब्ध</string>
     <string name="next">आगे</string>
+
+    <!-- v2.0: dispatch workflow, auto-calculated checks, custom date range -->
+    <string name="lot_no">लॉट नंबर</string>
+    <string name="lot_no_optional">लॉट नंबर (वैकल्पिक)</string>
+    <string name="lot_notes_hint">नोट (RF / रीफेस आदि)</string>
+    <string name="pending_auto_hint">पेंडिंग फॉर प्रोसेस अपने आप बनती है: पुल्ड − बॉकेट − रेडी − रिपेयरिंग।</string>
+    <string name="dispatch_log">डिस्पैच रजिस्टर</string>
+    <string name="record_dispatch">डिस्पैच दर्ज करें</string>
+    <string name="dispatch_qty">डिस्पैच मात्रा</string>
+    <string name="consignee">किसे (पाने वाला)</string>
+    <string name="vehicle_no">वाहन नंबर</string>
+    <string name="no_dispatches">अभी कोई डिस्पैच दर्ज नहीं है।</string>
+    <string name="err_dispatch_lot">डिस्पैच के लिए लॉट नंबर लिखें</string>
+    <string name="err_dispatch_qty">इस लॉट की रेडी मात्रा के भीतर 1 से लेकर मात्रा दर्ज करें</string>
+    <string name="auto_generate_eod">लॉट से EOD आइटम अपने आप बनाएं</string>
+    <string name="eod_generated">%1$d EOD पंक्तियाँ बनीं</string>
+    <string name="eod_none">जोड़ने को कुछ नहीं — EOD आइटम पहले से लॉट को कवर करते हैं</string>
+    <string name="custom_range">कस्टम</string>
+    <string name="select_date_range">तारीख़ सीमा चुनें</string>
+    <string name="dispatched_title">डिस्पैच हो गया</string>
+    <string name="inventory_dispatched_caption">फैक्ट्री से भेजी गई पीस।</string>
+    <string name="inventory_empty_dispatched">अभी कुछ डिस्पैच नहीं हुआ।</string>
 </resources>

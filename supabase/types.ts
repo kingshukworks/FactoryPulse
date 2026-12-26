@@ -54,6 +54,76 @@ export type Database = {
           },
         ]
       }
+      dispatches: {
+        Row: {
+          client_id: string
+          consignee: string | null
+          created_at: string
+          created_by: string
+          entry_id: string
+          factory_id: string
+          id: string
+          is_demo: boolean
+          lot_no: string
+          product_name: string
+          qty: number
+          size_length: number | null
+          size_width: number | null
+          thickness_mm: number | null
+          vehicle_no: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          consignee?: string | null
+          created_at?: string
+          created_by?: string
+          entry_id: string
+          factory_id: string
+          id?: string
+          is_demo?: boolean
+          lot_no?: string
+          product_name?: string
+          qty: number
+          size_length?: number | null
+          size_width?: number | null
+          thickness_mm?: number | null
+          vehicle_no?: string | null
+        }
+        Update: {
+          client_id?: string
+          consignee?: string | null
+          created_at?: string
+          created_by?: string
+          entry_id?: string
+          factory_id?: string
+          id?: string
+          is_demo?: boolean
+          lot_no?: string
+          product_name?: string
+          qty?: number
+          size_length?: number | null
+          size_width?: number | null
+          thickness_mm?: number | null
+          vehicle_no?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dispatches_entry_id_fkey"
+            columns: ["entry_id"]
+            isOneToOne: false
+            referencedRelation: "production_entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dispatches_factory_id_fkey"
+            columns: ["factory_id"]
+            isOneToOne: false
+            referencedRelation: "factories"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       factories: {
         Row: {
           code: string
@@ -87,6 +157,8 @@ export type Database = {
           factory_id: string
           id: string
           is_demo: boolean
+          lot_no: string | null
+          notes: string | null
           pending_process: number | null
           product_name: string
           production_date: string | null
@@ -109,6 +181,8 @@ export type Database = {
           factory_id: string
           id?: string
           is_demo?: boolean
+          lot_no?: string | null
+          notes?: string | null
           pending_process?: number | null
           product_name?: string
           production_date?: string | null
@@ -130,6 +204,8 @@ export type Database = {
           factory_id?: string
           id?: string
           is_demo?: boolean
+          lot_no?: string | null
+          notes?: string | null
           pending_process?: number | null
           product_name?: string
           production_date?: string | null
@@ -179,6 +255,7 @@ export type Database = {
           is_demo: boolean
           lot_number: string
           na_value: string | null
+          notes: string | null
           out_time: string | null
           ply: string | null
           pressure: string | null
@@ -205,6 +282,7 @@ export type Database = {
           is_demo?: boolean
           lot_number?: string
           na_value?: string | null
+          notes?: string | null
           out_time?: string | null
           ply?: string | null
           pressure?: string | null
@@ -230,6 +308,7 @@ export type Database = {
           is_demo?: boolean
           lot_number?: string
           na_value?: string | null
+          notes?: string | null
           out_time?: string | null
           ply?: string | null
           pressure?: string | null

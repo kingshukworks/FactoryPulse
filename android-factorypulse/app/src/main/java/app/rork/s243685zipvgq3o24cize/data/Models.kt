@@ -67,7 +67,7 @@ data class ProductionEntry(
 
 /** Hot Press chart items, in sheet order. Keys are stored in `consumables`. */
 val CONSUMABLE_KEYS = listOf(
-    "resin", "maida", "gm", "fevicol", "melamine", "hardener", "liquor_ammonia", "red_oxide",
+    "resin", "maida", "gm", "fevicol", "melamine", "hardener", "liquor_ammonia", "red_oxide", "sp",
 )
 val CONSUMABLE_ENGLISH = mapOf(
     "resin" to "Resin Consume",
@@ -78,6 +78,7 @@ val CONSUMABLE_ENGLISH = mapOf(
     "hardener" to "Hardener",
     "liquor_ammonia" to "Liquor Ammonia",
     "red_oxide" to "Red Oxide",
+    "sp" to "S.P",
 )
 
 /** One finished batch logged into an open entry. Good + rejected = total. */
@@ -103,6 +104,7 @@ data class Lot(
     @SerialName("product_name") val productName: String? = null,
     @SerialName("glue_line") val glueLine: String? = null,
     @SerialName("na_value") val naValue: String? = null,
+    val notes: String? = null,
     @SerialName("created_by") val createdBy: String? = null,
     @SerialName("is_demo") val isDemo: Boolean = false,
     @SerialName("client_id") val clientId: String = "",
@@ -157,6 +159,9 @@ data class FinishingBatch(
     // Final checking report
     @SerialName("ready_dispatch") val readyDispatch: Int? = null,
     @SerialName("repairing_b") val repairingB: Int? = null,
+    /** Lot number Finishing assigns to this batch; Dispatch ships against it. */
+    @SerialName("lot_no") val lotNo: String? = null,
+    val notes: String? = null,
     @SerialName("created_by") val createdBy: String? = null,
     @SerialName("is_demo") val isDemo: Boolean = false,
     @SerialName("client_id") val clientId: String = "",
@@ -176,6 +181,35 @@ data class StockLine(
     val available: Int get() = (produced - pulled).coerceAtLeast(0)
 }
 
+/** One dispatch recorded by the Dispatch department against a finishing lot. */
+@Serializable
+data class Dispatch(
+    val id: String,
+    @SerialName("factory_id") val factoryId: String? = null,
+    @SerialName("entry_id") val entryId: String,
+    @SerialName("lot_no") val lotNo: String = "",
+    @SerialName("product_name") val productName: String = "",
+    @SerialName("thickness_mm") val thicknessMm: Int? = null,
+    @SerialName("size_length") val sizeLength: Double? = null,
+    @SerialName("size_width") val sizeWidth: Double? = null,
+    val qty: Int = 0,
+    val consignee: String? = null,
+    @SerialName("vehicle_no") val vehicleNo: String? = null,
+    @SerialName("created_by") val createdBy: String? = null,
+    @SerialName("is_demo") val isDemo: Boolean = false,
+    @SerialName("client_id") val clientId: String = "",
+    @SerialName("created_at") val createdAt: String? = null,
+)
+
+/** Dispatched totals for one product / thickness / size. */
+data class DispatchLine(
+    val productName: String,
+    val thicknessMm: Int?,
+    val sizeLength: Double?,
+    val sizeWidth: Double?,
+    val qty: Int,
+)
+
 /** Pieces waiting for processing, for one product / thickness / size. */
 data class ProcessLine(
     val productName: String,
@@ -191,6 +225,8 @@ data class FinalStockLine(
     val thicknessMm: Int?,
     val sizeLength: Double?,
     val sizeWidth: Double?,
+    /** Ready minus already dispatched. */
     val ready: Int,
     val repairingB: Int,
+    val dispatched: Int = 0,
 )
