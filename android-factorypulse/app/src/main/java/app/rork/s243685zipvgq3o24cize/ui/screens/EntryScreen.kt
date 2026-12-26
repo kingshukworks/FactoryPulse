@@ -1096,6 +1096,7 @@ private fun ProductionItemsSection(
                     }
                     val extras = listOfNotNull(
                         item.ply?.let { "${stringResource(R.string.ply_label)} $it" },
+                        item.outTime?.let { "${stringResource(R.string.out_time)} $it" },
                         item.glueLine?.let { "${stringResource(R.string.glue_line)} $it" },
                         item.naValue?.let { "${stringResource(R.string.na_field)} $it" },
                         item.productName?.let { "${stringResource(R.string.product_name)} $it" },
@@ -1139,6 +1140,8 @@ private fun ItemFormCard(
     var thickness by remember(editing?.clientId) { mutableStateOf(editing?.thicknessMm?.toString() ?: "") }
     var pcs by remember(editing?.clientId) { mutableStateOf(editing?.pcs?.toString() ?: "") }
     var rejected by remember(editing?.clientId) { mutableStateOf(editing?.rejectedPcs?.let { if (it == 0) "" else it.toString() } ?: "") }
+    var ply by remember(editing?.clientId) { mutableStateOf(editing?.ply ?: "") }
+    var outTime by remember(editing?.clientId) { mutableStateOf(editing?.outTime ?: "") }
     var glueLine by remember(editing?.clientId) { mutableStateOf(editing?.glueLine ?: "") }
     var naValue by remember(editing?.clientId) { mutableStateOf(editing?.naValue ?: "") }
     var productName by remember(editing?.clientId) { mutableStateOf(editing?.productName ?: "") }
@@ -1181,6 +1184,10 @@ private fun ItemFormCard(
                     HpField(stringResource(R.string.thickness_mm), thickness, { thickness = it }, Modifier.weight(1f), number = true)
                     HpField(stringResource(R.string.pcs), pcs, { pcs = it }, Modifier.weight(1f), number = true)
                 }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    HpField(stringResource(R.string.ply_label), ply, { ply = it }, Modifier.weight(1f), number = true)
+                    HpField(stringResource(R.string.out_time), outTime, { outTime = it }, Modifier.weight(1f))
+                }
                 HpField(stringResource(R.string.rejected_pcs), rejected, { rejected = it }, Modifier.fillMaxWidth(), number = true)
                 if (sqftPreview != null && sqftPreview > 0) {
                     Text(
@@ -1211,11 +1218,11 @@ private fun ItemFormCard(
                         val sw = widthFt.toDoubleOrNull()
                         val th = thickness.toIntOrNull()
                         if (editing == null) {
-                            viewModel.addItem(entryClientId, sl, sw, th, pcsVal, rejVal, glueLine, naValue, productName) { err2 ->
+                            viewModel.addItem(entryClientId, sl, sw, th, pcsVal, rejVal, glueLine, naValue, productName, ply = ply.trim().takeIf { it.isNotEmpty() }, outTime = outTime.trim().takeIf { it.isNotEmpty() }) { err2 ->
                                 if (err2 == null) onSaved() else error = err2
                             }
                         } else {
-                            viewModel.updateItem(editing.clientId, sl, sw, th, pcsVal, rejVal, glueLine, naValue, productName) { err2 ->
+                            viewModel.updateItem(editing.clientId, sl, sw, th, pcsVal, rejVal, glueLine, naValue, productName, ply = ply.trim().takeIf { it.isNotEmpty() }, outTime = outTime.trim().takeIf { it.isNotEmpty() }) { err2 ->
                                 if (err2 == null) onSaved() else error = err2
                             }
                         }
@@ -1588,8 +1595,10 @@ private fun PullFlowCard(
     var error by remember { mutableStateOf<String?>(null) }
 
     val stock = state.hpStock()
-    val dates = stock.map { it.productionDate }.distinct().sortedDescending()
-    val linesForDate = chosenDate?.let { d -> stock.filter { it.productionDate == d } } ?: emptyList()
+    val pending = state.pendingPullStock(entryClientId)
+    val allStock = stock + pending
+    val dates = allStock.map { it.productionDate }.distinct().sortedDescending()
+    val linesForDate = chosenDate?.let { d -> allStock.filter { it.productionDate == d } } ?: emptyList()
 
     BackHandler {
         if (step > 1) {
@@ -1675,12 +1684,13 @@ private fun PullFlowCard(
                                 )
                                 Text(
                                     listOfNotNull(
+                                        if (line.fromPending) stringResource(R.string.from_pending) else null,
                                         line.thicknessMm?.let { "${stringResource(R.string.thickness_mm)} $it" },
                                         if (size.isNotEmpty()) size else null,
                                         "${stringResource(R.string.available)} ${line.available}",
                                     ).joinToString("  ·  "),
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = if (line.fromPending) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                         }
@@ -1733,6 +1743,7 @@ private fun PullFlowCard(
                                 entryClientId, null, line.productName, line.thicknessMm,
                                 line.sizeLength, line.sizeWidth, line.productionDate, q,
                                 lotNo = lotNo.trim().takeIf { it.isNotEmpty() },
+                                pullSource = if (line.fromPending) "pending" else null,
                             ) { err ->
                                 if (err == null) onSaved() else error = err
                             }

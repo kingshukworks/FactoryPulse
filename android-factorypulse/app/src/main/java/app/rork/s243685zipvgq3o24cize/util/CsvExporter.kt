@@ -64,7 +64,7 @@ object CsvExporter {
                 }
             }
             sb.append("\r\n*END OF DAY PRODUCTION ITEMS*\r\n")
-            sb.append("Date,Department,Sl. No,Size (ft),Thickness (mm),Ply,Pcs,Rejected,Sqft,Glue Line,N.A,Product Name\r\n")
+            sb.append("Date,Department,Sl. No,Size (ft),Thickness (mm),Ply,Pcs,Rejected,Sqft,Glue Line,N.A,Out,Product Name\r\n")
             for (e in hpEntries) {
                 val dept = departmentNames[e.departmentId] ?: ""
                 items.filter { it.entryId == e.id }
@@ -78,7 +78,7 @@ object CsvExporter {
                                 item.thicknessMm?.toString() ?: "", item.ply ?: "", item.pcs.toString(),
                                 item.rejectedPcs.toString(),
                                 item.sqft?.let { String.format("%.2f", it) } ?: "",
-                                item.glueLine ?: "", item.naValue ?: "", item.productName ?: "",
+                                item.glueLine ?: "", item.naValue ?: "", item.outTime ?: "", item.productName ?: "",
                             ).joinToString(",") { escape(it) }
                         )
                     }

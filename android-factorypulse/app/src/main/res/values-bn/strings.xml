@@ -269,4 +269,5 @@
     <string name="inventory_report_nodate">এখনও কোনো তারিখ বেছে নেওয়া হয়নি</string>
     <string name="pick_date">তারিখ বাছুন</string>
     <string name="generate_report">রিপোর্ট তৈরি করুন</string>
+    <string name="from_pending">আগের শিফট থেকে বাকি</string>
 </resources>

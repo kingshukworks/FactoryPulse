@@ -66,6 +66,27 @@ fun InventoryTab(state: UiState, viewModel: AppViewModel) {
     var showDatePicker by remember { mutableStateOf(false) }
     var reportDate by remember { mutableStateOf<String?>(null) }
 
+    if (showDatePicker) {
+        val pickerState = rememberDatePickerState()
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    pickerState.selectedDateMillis?.let { millis ->
+                        reportDate = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate()
+                            .format(java.time.format.DateTimeFormatter.ISO_LOCAL_DATE)
+                    }
+                    showDatePicker = false
+                }) { Text(stringResource(R.string.save_entry)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) { Text(stringResource(R.string.cancel)) }
+            },
+        ) {
+            DatePicker(state = pickerState)
+        }
+    }
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 120.dp),
@@ -101,7 +122,6 @@ fun InventoryTab(state: UiState, viewModel: AppViewModel) {
                         )
                         TextButton(onClick = { showDatePicker = true }, modifier = Modifier.height(44.dp)) {
                             Icon(Icons.Filled.CalendarMonth, contentDescription = null)
-                            androidx.compose.foundation.layout.Spacer(Modifier.height(0.dp))
                             Text(stringResource(R.string.pick_date))
                         }
                     }

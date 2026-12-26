@@ -162,6 +162,7 @@ export type Database = {
           pending_process: number | null
           product_name: string
           production_date: string | null
+          pull_source: string | null
           qty_pulled: number
           ready_dispatch: number | null
           repairing_b: number | null
@@ -186,6 +187,7 @@ export type Database = {
           pending_process?: number | null
           product_name?: string
           production_date?: string | null
+          pull_source?: string | null
           qty_pulled: number
           ready_dispatch?: number | null
           repairing_b?: number | null
@@ -209,6 +211,7 @@ export type Database = {
           pending_process?: number | null
           product_name?: string
           production_date?: string | null
+          pull_source?: string | null
           qty_pulled?: number
           ready_dispatch?: number | null
           repairing_b?: number | null
@@ -426,8 +429,10 @@ export type Database = {
           factory_id: string
           glue_line: string | null
           id: string
+          in_time: string | null
           is_demo: boolean
           na_value: string | null
+          out_time: string | null
           pcs: number
           ply: string | null
           product_name: string | null
@@ -445,8 +450,10 @@ export type Database = {
           factory_id: string
           glue_line?: string | null
           id?: string
+          in_time?: string | null
           is_demo?: boolean
           na_value?: string | null
+          out_time?: string | null
           pcs?: number
           ply?: string | null
           product_name?: string | null
@@ -463,8 +470,10 @@ export type Database = {
           factory_id?: string
           glue_line?: string | null
           id?: string
+          in_time?: string | null
           is_demo?: boolean
           na_value?: string | null
+          out_time?: string | null
           pcs?: number
           ply?: string | null
           product_name?: string | null

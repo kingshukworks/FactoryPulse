@@ -95,6 +95,7 @@ private fun batchPayload(b: FinishingBatch): JsonObject = buildJsonObject {
     put("repairing_b", b.repairingB)
     put("lot_no", b.lotNo)
     put("notes", b.notes)
+    put("pull_source", b.pullSource)
     put("created_by", b.createdBy)
     put("is_demo", b.isDemo)
     put("client_id", b.clientId)
@@ -124,6 +125,9 @@ private fun itemPayload(i: ProductionItem): JsonObject = buildJsonObject {
     put("size_length", i.sizeLength)
     put("size_width", i.sizeWidth)
     put("thickness_mm", i.thicknessMm)
+    put("ply", i.ply)
+    put("in_time", i.inTime)
+    put("out_time", i.outTime)
     put("pcs", i.pcs)
     put("rejected_pcs", i.rejectedPcs)
     put("glue_line", i.glueLine)
@@ -910,6 +914,8 @@ class Repository(private val store: LocalStore, private val api: SupabaseApi) {
         glueLine: String?,
         naValue: String?,
         productName: String?,
+        ply: String? = null,
+        outTime: String? = null,
     ): Boolean {
         val entry = data.entries.firstOrNull { it.clientId == entryClientId } ?: return false
         val entryId = entry.id ?: return false
@@ -925,6 +931,8 @@ class Repository(private val store: LocalStore, private val api: SupabaseApi) {
             glueLine = glueLine?.trim()?.takeIf { it.isNotEmpty() },
             naValue = naValue?.trim()?.takeIf { it.isNotEmpty() },
             productName = productName?.trim()?.takeIf { it.isNotEmpty() },
+            ply = ply?.trim()?.takeIf { it.isNotEmpty() },
+            outTime = outTime?.trim()?.takeIf { it.isNotEmpty() },
             createdBy = data.session?.userId,
             clientId = newId(),
         )
@@ -943,6 +951,8 @@ class Repository(private val store: LocalStore, private val api: SupabaseApi) {
         glueLine: String?,
         naValue: String?,
         productName: String?,
+        ply: String? = null,
+        outTime: String? = null,
     ): Boolean {
         val item = data.items.firstOrNull { it.clientId == itemClientId } ?: return false
         val updated = item.copy(
@@ -954,6 +964,8 @@ class Repository(private val store: LocalStore, private val api: SupabaseApi) {
             glueLine = glueLine?.trim()?.takeIf { it.isNotEmpty() },
             naValue = naValue?.trim()?.takeIf { it.isNotEmpty() },
             productName = productName?.trim()?.takeIf { it.isNotEmpty() },
+            ply = ply?.trim()?.takeIf { it.isNotEmpty() },
+            outTime = outTime?.trim()?.takeIf { it.isNotEmpty() },
         )
         applyItemUpdate(updated)
         return true
@@ -1002,6 +1014,7 @@ class Repository(private val store: LocalStore, private val api: SupabaseApi) {
         productionDate: String?,
         qtyPulled: Int,
         lotNo: String? = null,
+        pullSource: String? = null,
     ): Boolean {
         val entry = data.entries.firstOrNull { it.clientId == entryClientId } ?: return false
         val entryId = entry.id ?: return false
@@ -1018,6 +1031,7 @@ class Repository(private val store: LocalStore, private val api: SupabaseApi) {
             productionDate = productionDate,
             qtyPulled = qtyPulled,
             lotNo = lotNo?.trim()?.takeIf { it.isNotEmpty() },
+            pullSource = pullSource,
             createdBy = data.session?.userId,
             clientId = newId(),
         )
@@ -1133,6 +1147,8 @@ class Repository(private val store: LocalStore, private val api: SupabaseApi) {
                 sizeWidth = first.sizeWidth,
                 thicknessMm = first.thicknessMm,
                 ply = first.ply,
+                inTime = group.mapNotNull { it.inTime }.minOrNull(),
+                outTime = group.mapNotNull { it.outTime }.maxOrNull(),
                 pcs = group.sumOf { it.totalQty },
                 rejectedPcs = group.sumOf { it.rejectedQty },
                 productName = first.productName,

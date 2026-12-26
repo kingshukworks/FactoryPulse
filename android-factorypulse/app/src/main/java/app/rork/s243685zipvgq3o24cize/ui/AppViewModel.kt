@@ -133,7 +133,7 @@ data class UiState(
         if (asOf == null) batches else batches.filter { it.productionDate != null && it.productionDate <= asOf }
 
     /** Dispatches recorded on or before `asOf` by entry date (all when `asOf` is null). */
-    private fun dispatchesAsOf(asOf: String?): List<Dispatch> {
+    fun dispatchesAsOf(asOf: String?): List<Dispatch> {
         if (asOf == null) return dispatches
         val dateById = entries.associate { it.id to it.entryDate }
         return dispatches.filter { dateById[it.entryId]?.let { d -> d <= asOf } == true }
@@ -199,11 +199,44 @@ data class UiState(
                 pending[key] = (pending[key] ?: 0) + q
             }
         }
+        batches.filter { it.pullSource == "pending" }.forEach { b ->
+            val key = Key(b.productName.trim().lowercase(), b.thicknessMm, b.sizeLength, b.sizeWidth)
+            pending[key] = ((pending[key] ?: 0) - b.qtyPulled).coerceAtLeast(0)
+        }
         return pending.map { (k, q) ->
             ProcessLine(
                 productName = k.p, thicknessMm = k.t, sizeLength = k.l, sizeWidth = k.w, pending = q,
             )
         }.sortedBy { it.productName }
+    }
+
+    /**
+     * Pending-for-process pcs from earlier shifts, grouped per product / thickness /
+     * size / production date — Finishing can pull these into the current shift.
+     * Already-pulled pending pcs (this shift included) are subtracted.
+     */
+    fun pendingPullStock(excludeEntryClientId: String?): List<StockLine> {
+        val excludeEntryId = excludeEntryClientId?.let { c -> entries.firstOrNull { it.clientId == c }?.id }
+        data class Key(val p: String, val t: Int?, val l: Double?, val w: Double?, val d: String)
+        val pending = mutableMapOf<Key, Int>()
+        batches.forEach { b ->
+            if (b.entryId == excludeEntryId) return@forEach
+            val q = b.pendingProcess ?: 0
+            if (q > 0) {
+                val key = Key(b.productName.trim().lowercase(), b.thicknessMm, b.sizeLength, b.sizeWidth, b.productionDate ?: "")
+                pending[key] = (pending[key] ?: 0) + q
+            }
+        }
+        batches.filter { it.pullSource == "pending" }.forEach { b ->
+            val key = Key(b.productName.trim().lowercase(), b.thicknessMm, b.sizeLength, b.sizeWidth, b.productionDate ?: "")
+            pending[key] = ((pending[key] ?: 0) - b.qtyPulled).coerceAtLeast(0)
+        }
+        return pending.filter { (_, q) -> q > 0 }.map { (k, q) ->
+            StockLine(
+                productName = k.p, thicknessMm = k.t, sizeLength = k.l, sizeWidth = k.w,
+                productionDate = k.d, produced = q, pulled = 0, fromPending = true,
+            )
+        }.sortedWith(compareByDescending<StockLine> { it.productionDate }.thenBy { it.productName })
     }
 
     /** Departments this user may log entries for (supervisors can be bound to one). */
@@ -493,10 +526,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         glueLine: String?,
         naValue: String?,
         productName: String?,
+        ply: String? = null,
+        outTime: String? = null,
         onResult: (String?) -> Unit,
     ) = viewModelScope.launch {
         try {
-            repo.addItem(entryClientId, sizeLength, sizeWidth, thicknessMm, pcs, rejectedPcs, glueLine, naValue, productName)
+            repo.addItem(entryClientId, sizeLength, sizeWidth, thicknessMm, pcs, rejectedPcs, glueLine, naValue, productName, ply, outTime)
         } catch (e: Exception) {
             onResult(e.message ?: "Error")
             return@launch
@@ -515,10 +550,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         glueLine: String?,
         naValue: String?,
         productName: String?,
+        ply: String? = null,
+        outTime: String? = null,
         onResult: (String?) -> Unit,
     ) = viewModelScope.launch {
         try {
-            repo.updateItem(itemClientId, sizeLength, sizeWidth, thicknessMm, pcs, rejectedPcs, glueLine, naValue, productName)
+            repo.updateItem(itemClientId, sizeLength, sizeWidth, thicknessMm, pcs, rejectedPcs, glueLine, naValue, productName, ply, outTime)
         } catch (e: Exception) {
             onResult(e.message ?: "Error")
             return@launch
@@ -546,10 +583,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         productionDate: String?,
         qtyPulled: Int,
         lotNo: String? = null,
+        pullSource: String? = null,
         onResult: (String?) -> Unit,
     ) = viewModelScope.launch {
         try {
-            repo.addBatch(entryClientId, sourceItemId, productName, thicknessMm, sizeLength, sizeWidth, productionDate, qtyPulled, lotNo)
+            repo.addBatch(entryClientId, sourceItemId, productName, thicknessMm, sizeLength, sizeWidth, productionDate, qtyPulled, lotNo, pullSource)
         } catch (e: Exception) {
             onResult(e.message ?: "Error")
             return@launch
@@ -941,8 +979,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             blocks.add(PdfExporter.Block.Heading("HOT PRESS PRODUCTION - $dept / ${e.entryDate}"))
             blocks.add(
                 PdfExporter.Block.Table(
-                    headers = listOf("Sl. No", "Size", "Thk", "Ply", "Pcs", "Rej", "Sqft", "Glue Line", "N.A", "Product"),
-                    widths = floatArrayOf(44f, 72f, 50f, 34f, 38f, 36f, 52f, 58f, 40f, 70f),
+                    headers = listOf("Sl. No", "Size", "Thk", "Ply", "Pcs", "Rej", "Sqft", "Glue Line", "N.A", "Out", "Product"),
+                    widths = floatArrayOf(44f, 70f, 48f, 34f, 38f, 36f, 50f, 56f, 38f, 42f, 60f),
                     rows = _state.value.itemsFor(e).mapIndexed { idx, item ->
                         listOf(
                             (idx + 1).toString(),
@@ -954,6 +992,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                             item.sqft?.let { fmtD(it) } ?: "",
                             item.glueLine ?: "",
                             item.naValue ?: "",
+                            item.outTime ?: "",
                             item.productName ?: "",
                         )
                     },
@@ -1004,6 +1043,31 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     },
                 )
             )
+            val dateById = _state.value.entries.associate { it.id to it.entryDate }
+            val detail = _state.value.dispatchesAsOf(asOf).sortedWith(
+                compareBy<Dispatch> { dateById[it.entryId] ?: "" }.thenBy { it.createdAt ?: "" }
+            )
+            if (detail.isNotEmpty()) {
+                blocks.add(PdfExporter.Block.Heading("DISPATCH DETAILS (UP TO $asOf)"))
+                blocks.add(
+                    PdfExporter.Block.Table(
+                        headers = listOf("Date", "Lot No", "Product", "Thk", "Size", "Qty", "Consignee", "Vehicle No"),
+                        widths = floatArrayOf(62f, 52f, 78f, 32f, 56f, 36f, 108f, 70f),
+                        rows = detail.map { d ->
+                            listOf(
+                                dateById[d.entryId] ?: "",
+                                d.lotNo,
+                                d.productName,
+                                d.thicknessMm?.toString() ?: "",
+                                if (d.sizeLength != null && d.sizeWidth != null) "${fmtD(d.sizeLength)}x${fmtD(d.sizeWidth)}" else "",
+                                d.qty.toString(),
+                                d.consignee ?: "",
+                                d.vehicleNo ?: "",
+                            )
+                        },
+                    )
+                )
+            }
         }
         val processing = _state.value.processingStock(asOf)
         if (processing.isNotEmpty()) {

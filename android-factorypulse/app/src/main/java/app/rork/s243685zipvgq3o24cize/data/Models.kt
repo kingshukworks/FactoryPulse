@@ -125,6 +125,8 @@ data class ProductionItem(
     @SerialName("size_width") val sizeWidth: Double? = null,
     @SerialName("thickness_mm") val thicknessMm: Int? = null,
     val ply: String? = null,
+    @SerialName("in_time") val inTime: String? = null,
+    @SerialName("out_time") val outTime: String? = null,
     val pcs: Int = 0,
     @SerialName("rejected_pcs") val rejectedPcs: Int = 0,
     @SerialName("glue_line") val glueLine: String? = null,
@@ -163,6 +165,8 @@ data class FinishingBatch(
     /** Lot number Finishing assigns to this batch; Dispatch ships against it. */
     @SerialName("lot_no") val lotNo: String? = null,
     val notes: String? = null,
+    /** `pending` when this batch was pulled from an earlier shift's pending-for-process pcs. */
+    @SerialName("pull_source") val pullSource: String? = null,
     @SerialName("created_by") val createdBy: String? = null,
     @SerialName("is_demo") val isDemo: Boolean = false,
     @SerialName("client_id") val clientId: String = "",
@@ -178,6 +182,8 @@ data class StockLine(
     val productionDate: String,
     val produced: Int,
     val pulled: Int,
+    /** True when the line offers pcs still waiting for processing in an earlier shift. */
+    val fromPending: Boolean = false,
 ) {
     val available: Int get() = (produced - pulled).coerceAtLeast(0)
 }

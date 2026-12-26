@@ -4,3 +4,4 @@ FactoryPulse-v1.7.0.apk filter=lfs diff=lfs merge=lfs -text
 FactoryPulse-v1.7.1.apk filter=lfs diff=lfs merge=lfs -text
 FactoryPulse-v2.0.0.apk filter=lfs diff=lfs merge=lfs -text
 FactoryPulse-v2.0.1.apk filter=lfs diff=lfs merge=lfs -text
+FactoryPulse-v2.0.2.apk filter=lfs diff=lfs merge=lfs -text
