@@ -283,4 +283,10 @@
     <string name="delete_confirm_title">Delete this?</string>
     <string name="delete_confirm_body">It will also be removed from every phone after sync.</string>
     <string name="delete">Delete</string>
+    <string name="select_product">Select product</string>
+    <string name="categories_title">Categories</string>
+    <string name="add_category">Add category</string>
+    <string name="edit_category">Edit category</string>
+    <string name="err_category_in_use">Products still use this category. Move them first.</string>
+    <string name="err_category_duplicate">This category already exists</string>
 </resources>

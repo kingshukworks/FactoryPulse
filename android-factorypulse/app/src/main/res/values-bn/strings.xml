@@ -283,4 +283,10 @@
     <string name="delete_confirm_title">এটি মুছবেন?</string>
     <string name="delete_confirm_body">সিঙ্কের পরে এটি প্রতিটি ফোন থেকেও মুছে যাবে।</string>
     <string name="delete">মুছুন</string>
+    <string name="select_product">পণ্য নির্বাচন করুন</string>
+    <string name="categories_title">বিভাগ</string>
+    <string name="add_category">বিভাগ যোগ করুন</string>
+    <string name="edit_category">বিভাগ সম্পাদনা করুন</string>
+    <string name="err_category_in_use">এই বিভাগে পণ্য আছে। আগে সেগুলি সরান।</string>
+    <string name="err_category_duplicate">এই বিভাগটি আগেই আছে</string>
 </resources>

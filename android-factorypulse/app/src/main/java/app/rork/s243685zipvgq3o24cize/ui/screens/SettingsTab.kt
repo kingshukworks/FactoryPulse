@@ -54,6 +54,7 @@ import app.rork.s243685zipvgq3o24cize.BuildConfig
 import app.rork.s243685zipvgq3o24cize.R
 import app.rork.s243685zipvgq3o24cize.data.Profile
 import app.rork.s243685zipvgq3o24cize.data.Product
+import app.rork.s243685zipvgq3o24cize.data.ProductCategory
 import app.rork.s243685zipvgq3o24cize.ui.AppViewModel
 import app.rork.s243685zipvgq3o24cize.ui.UiState
 
@@ -620,8 +621,20 @@ private fun ProductManagerCard(state: UiState, viewModel: AppViewModel, onClose:
     var editCategory by remember { mutableStateOf("Plywood") }
     var confirmDelete by remember { mutableStateOf<Product?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    var editingCategory by remember { mutableStateOf<ProductCategory?>(null) }
+    var editCatName by remember { mutableStateOf("") }
+    var confirmDeleteCategory by remember { mutableStateOf<ProductCategory?>(null) }
+    var newCatName by remember { mutableStateOf("") }
 
-    val categories = listOf("Plywood", "Blockboard")
+    val categories = state.categories.map { it.name }.ifEmpty { listOf("Plywood", "Blockboard") }
+    val catErrorText: (String) -> String = { err ->
+        when (err) {
+            "in_use" -> context.getString(R.string.err_category_in_use)
+            "duplicate" -> context.getString(R.string.err_category_duplicate)
+            "empty" -> context.getString(R.string.err_product_name)
+            else -> err
+        }
+    }
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize()) {
@@ -646,6 +659,62 @@ private fun ProductManagerCard(state: UiState, viewModel: AppViewModel, onClose:
                     .padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                Card(shape = MaterialTheme.shapes.large) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(R.string.categories_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        state.categories.forEach { c ->
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(c.name, style = MaterialTheme.typography.titleMedium)
+                                    if (c.clientId in state.pendingCategoryIds) {
+                                        Text(
+                                            stringResource(R.string.pending_sync),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.tertiary,
+                                            fontWeight = FontWeight.SemiBold,
+                                        )
+                                    }
+                                }
+                                TextButton(onClick = {
+                                    editingCategory = c
+                                    editCatName = c.name
+                                }, modifier = Modifier.height(44.dp)) {
+                                    Icon(Icons.Filled.Edit, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                }
+                                TextButton(onClick = { confirmDeleteCategory = c }, modifier = Modifier.height(44.dp)) {
+                                    Icon(Icons.Filled.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                                }
+                            }
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(
+                                value = newCatName,
+                                onValueChange = { newCatName = it },
+                                label = { Text(stringResource(R.string.add_category)) },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f),
+                                shape = MaterialTheme.shapes.medium,
+                            )
+                            Button(
+                                onClick = {
+                                    if (newCatName.isBlank()) {
+                                        error = context.getString(R.string.err_category_duplicate)
+                                    } else {
+                                        viewModel.addCategory(newCatName) { err ->
+                                            if (err == null) newCatName = "" else error = catErrorText(err)
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.height(52.dp),
+                            ) {
+                                Text(stringResource(R.string.add_category), fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
+                }
                 Card(shape = MaterialTheme.shapes.large) {
                     Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(stringResource(R.string.add_product), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
@@ -788,6 +857,57 @@ private fun ProductManagerCard(state: UiState, viewModel: AppViewModel, onClose:
             },
             dismissButton = {
                 TextButton(onClick = { confirmDelete = null }) { Text(stringResource(R.string.cancel)) }
+            },
+        )
+    }
+
+    editingCategory?.let { c ->
+        AlertDialog(
+            onDismissRequest = { editingCategory = null },
+            title = { Text(stringResource(R.string.edit_category), fontWeight = FontWeight.Bold) },
+            text = {
+                OutlinedTextField(
+                    value = editCatName,
+                    onValueChange = { editCatName = it },
+                    label = { Text(stringResource(R.string.categories_title)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.medium,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.updateCategory(c.clientId, editCatName) { err ->
+                        if (err == null) editingCategory = null else error = catErrorText(err)
+                    }
+                }) {
+                    Text(stringResource(R.string.save_entry), fontWeight = FontWeight.SemiBold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { editingCategory = null }) { Text(stringResource(R.string.cancel)) }
+            },
+        )
+    }
+
+    confirmDeleteCategory?.let { c ->
+        AlertDialog(
+            onDismissRequest = { confirmDeleteCategory = null },
+            title = { Text(stringResource(R.string.delete_confirm_title), fontWeight = FontWeight.Bold) },
+            text = { Text(stringResource(R.string.delete_confirm_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    val target = c
+                    confirmDeleteCategory = null
+                    viewModel.deleteCategory(target.clientId) { err ->
+                        if (err != null) error = catErrorText(err)
+                    }
+                }) {
+                    Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDeleteCategory = null }) { Text(stringResource(R.string.cancel)) }
             },
         )
     }

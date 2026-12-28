@@ -15,11 +15,16 @@ object PdfExporter {
     private const val PAGE_W = 595
     private const val PAGE_H = 842
     private const val MARGIN = 36f
-    private const val ROW_H = 20f
+    private const val ROW_H = 16f
 
     sealed class Block {
         class Heading(val text: String) : Block()
-        class Table(val headers: List<String>, val widths: FloatArray, val rows: List<List<String>>) : Block()
+        class Table(
+            val headers: List<String>,
+            val widths: FloatArray,
+            val rows: List<List<String>>,
+            val totals: List<String>? = null,
+        ) : Block()
     }
 
     fun writeToCache(
@@ -41,12 +46,17 @@ object PdfExporter {
         }
         val headPaint = Paint().apply {
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-            textSize = 10f
+            textSize = 8f
             color = Color.WHITE
         }
         val cellPaint = Paint().apply {
             typeface = Typeface.SANS_SERIF
-            textSize = 10f
+            textSize = 8f
+            color = Color.BLACK
+        }
+        val totalsPaint = Paint().apply {
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            textSize = 8f
             color = Color.BLACK
         }
         val sectionPaint = Paint().apply {
@@ -56,6 +66,7 @@ object PdfExporter {
         }
         val headBg = Paint().apply { color = Color.rgb(123, 30, 46) }
         val stripeBg = Paint().apply { color = Color.rgb(245, 240, 241) }
+        val totalsBg = Paint().apply { color = Color.rgb(228, 222, 224) }
 
         fun clip(text: String, width: Float): String {
             var t = text
@@ -85,6 +96,23 @@ object PdfExporter {
             stripe = 0
         }
 
+        /** Column widths that fit the page: natural widest cell per column, scaled to fit. */
+        fun fitWidths(headers: List<String>, rows: List<List<String>>): FloatArray {
+            val pad = 8f
+            val avail = PAGE_W - 2 * MARGIN
+            val natural = FloatArray(headers.size) { i ->
+                var w = headPaint.measureText(headers[i])
+                for (row in rows) {
+                    val cell = row.getOrNull(i) ?: ""
+                    if (cellPaint.measureText(cell) > w) w = cellPaint.measureText(cell)
+                }
+                w + pad
+            }
+            val sum = natural.sum()
+            return if (sum <= avail || sum == 0f) natural
+            else FloatArray(natural.size) { natural[it] * avail / sum }
+        }
+
         fun drawTableHeader(headers: List<String>, widths: FloatArray) {
             canvas?.drawRect(MARGIN, y, PAGE_W - MARGIN, y + ROW_H, headBg)
             var x = MARGIN
@@ -109,24 +137,39 @@ object PdfExporter {
                     y += 22f
                 }
                 is Block.Table -> {
+                    val widths = fitWidths(block.headers, block.rows + listOfNotNull(block.totals))
                     if (y + ROW_H * 2 > PAGE_H - MARGIN) startPage()
-                    drawTableHeader(block.headers, block.widths)
+                    drawTableHeader(block.headers, widths)
                     for (row in block.rows) {
                         if (y + ROW_H > PAGE_H - MARGIN) {
                             startPage()
-                            drawTableHeader(block.headers, block.widths)
+                            drawTableHeader(block.headers, widths)
                         }
                         if (stripe % 2 == 1) {
                             canvas?.drawRect(MARGIN, y, PAGE_W - MARGIN, y + ROW_H, stripeBg)
                         }
                         var x = MARGIN
-                        for (i in block.widths.indices) {
+                        for (i in widths.indices) {
                             val value = row.getOrNull(i) ?: ""
-                            canvas?.drawText(clip(value, block.widths[i]), x + 3f, y + 14f, cellPaint)
-                            x += block.widths[i]
+                            canvas?.drawText(clip(value, widths[i]), x + 3f, y + 12f, cellPaint)
+                            x += widths[i]
                         }
                         y += ROW_H
                         stripe += 1
+                    }
+                    block.totals?.let { totals ->
+                        if (y + ROW_H > PAGE_H - MARGIN) {
+                            startPage()
+                            drawTableHeader(block.headers, widths)
+                        }
+                        canvas?.drawRect(MARGIN, y, PAGE_W - MARGIN, y + ROW_H, totalsBg)
+                        var x = MARGIN
+                        for (i in widths.indices) {
+                            val value = totals.getOrNull(i) ?: ""
+                            canvas?.drawText(clip(value, widths[i]), x + 3f, y + 12f, totalsPaint)
+                            x += widths[i]
+                        }
+                        y += ROW_H
                     }
                 }
             }

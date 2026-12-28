@@ -341,6 +341,42 @@ export type Database = {
           },
         ]
       }
+      product_categories: {
+        Row: {
+          client_id: string
+          created_at: string
+          factory_id: string
+          id: string
+          is_demo: boolean
+          name: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          created_at?: string
+          factory_id: string
+          id?: string
+          is_demo?: boolean
+          name: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          factory_id?: string
+          id?: string
+          is_demo?: boolean
+          name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_categories_factory_id_fkey"
+            columns: ["factory_id"]
+            isOneToOne: false
+            referencedRelation: "factories"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       production_entries: {
         Row: {
           client_id: string
@@ -422,6 +458,7 @@ export type Database = {
       }
       production_items: {
         Row: {
+          auto_generated: boolean
           client_id: string
           created_at: string
           created_by: string
@@ -443,6 +480,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          auto_generated?: boolean
           client_id: string
           created_at?: string
           created_by?: string
@@ -463,6 +501,7 @@ export type Database = {
           thickness_mm?: number | null
         }
         Update: {
+          auto_generated?: boolean
           client_id?: string
           created_at?: string
           created_by?: string

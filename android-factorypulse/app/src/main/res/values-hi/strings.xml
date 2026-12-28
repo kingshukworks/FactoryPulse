@@ -283,4 +283,10 @@
     <string name="delete_confirm_title">यह हटाएँ?</string>
     <string name="delete_confirm_body">सिंक के बाद यह हर फ़ोन से भी हट जाएगा।</string>
     <string name="delete">हटाएँ</string>
+    <string name="select_product">उत्पाद चुनें</string>
+    <string name="categories_title">श्रेणियाँ</string>
+    <string name="add_category">श्रेणी जोड़ें</string>
+    <string name="edit_category">श्रेणी संपादित करें</string>
+    <string name="err_category_in_use">इस श्रेणी में उत्पाद हैं। पहले उन्हें दूसरी श्रेणी में ले जाएँ।</string>
+    <string name="err_category_duplicate">यह श्रेणी पहले से मौजूद है</string>
 </resources>

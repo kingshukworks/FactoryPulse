@@ -22,6 +22,7 @@ import app.rork.s243685zipvgq3o24cize.data.StockLine
 import app.rork.s243685zipvgq3o24cize.data.Lot
 import app.rork.s243685zipvgq3o24cize.data.Profile
 import app.rork.s243685zipvgq3o24cize.data.Product
+import app.rork.s243685zipvgq3o24cize.data.ProductCategory
 import app.rork.s243685zipvgq3o24cize.data.ProductionEntry
 import app.rork.s243685zipvgq3o24cize.data.ProductionItem
 import app.rork.s243685zipvgq3o24cize.data.Repository
@@ -49,6 +50,7 @@ data class UiState(
     val batches: List<FinishingBatch> = emptyList(),
     val dispatches: List<Dispatch> = emptyList(),
     val products: List<Product> = emptyList(),
+    val categories: List<ProductCategory> = emptyList(),
     val team: List<Profile> = emptyList(),
     val pendingIds: Set<String> = emptySet(),
     val pendingLotIds: Set<String> = emptySet(),
@@ -56,6 +58,7 @@ data class UiState(
     val pendingBatchIds: Set<String> = emptySet(),
     val pendingDispatchIds: Set<String> = emptySet(),
     val pendingProductIds: Set<String> = emptySet(),
+    val pendingCategoryIds: Set<String> = emptySet(),
     val language: String = "en",
 ) {
     val hasDemoData: Boolean get() = entries.any { it.isDemo } || departments.any { it.isDemo }
@@ -84,13 +87,12 @@ data class UiState(
 
     fun isHotPressEntry(entry: ProductionEntry): Boolean = departmentFor(entry)?.isHotPress == true
 
-    /** Product catalog grouped by category, Plywood and Blockboard first. */
+    /** Product catalog grouped by category, in the factory's category order. */
     fun productCatalog(): List<Pair<String, List<Product>>> {
-        val grouped = products.groupBy { it.category }
-        val known = listOf("Plywood", "Blockboard")
+        val remaining = products.groupBy { it.category }.toMutableMap()
         val ordered = mutableListOf<Pair<String, List<Product>>>()
-        known.forEach { cat -> grouped[cat]?.let { ordered.add(cat to it.sortedBy { p -> p.name.lowercase() }) } }
-        grouped.keys.filter { it !in known }.forEach { cat -> ordered.add(cat to grouped[cat].orEmpty().sortedBy { p -> p.name.lowercase() }) }
+        categories.forEach { c -> remaining.remove(c.name)?.let { ordered.add(c.name to it.sortedBy { p -> p.name.lowercase() }) } }
+        remaining.forEach { (cat, list) -> ordered.add(cat to list.sortedBy { p -> p.name.lowercase() }) }
         return ordered
     }
 
@@ -309,6 +311,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 batches = d.batches,
                 dispatches = d.dispatches,
                 products = d.products,
+                categories = d.categories,
                 team = d.team,
                 pendingIds = d.pending.map { p -> p.clientId }.toSet(),
                 pendingLotIds = d.pendingLots.map { l -> l.clientId }.toSet(),
@@ -316,6 +319,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 pendingBatchIds = d.pendingBatches.map { b -> b.clientId }.toSet(),
                 pendingDispatchIds = d.pendingDispatches.map { d -> d.clientId }.toSet(),
                 pendingProductIds = d.pendingProducts.map { p -> p.clientId }.toSet(),
+                pendingCategoryIds = d.pendingCategories.map { c -> c.clientId }.toSet(),
                 language = d.language,
             )
         }
@@ -691,6 +695,48 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         onResult(null)
     }
 
+    /** Category management (owner/admins). onResult gets an error key or null. */
+    fun addCategory(name: String, onResult: (String?) -> Unit) = viewModelScope.launch {
+        try {
+            repo.addCategory(name)
+        } catch (e: Exception) {
+            onResult(e.message ?: "Error")
+            return@launch
+        }
+        publish()
+        onResult(null)
+    }
+
+    fun updateCategory(categoryClientId: String, newName: String, onResult: (String?) -> Unit) = viewModelScope.launch {
+        try {
+            val err = repo.updateCategory(categoryClientId, newName)
+            if (err != null) {
+                onResult(err)
+                return@launch
+            }
+        } catch (e: Exception) {
+            onResult(e.message ?: "Error")
+            return@launch
+        }
+        publish()
+        onResult(null)
+    }
+
+    fun deleteCategory(categoryClientId: String, onResult: (String?) -> Unit) = viewModelScope.launch {
+        try {
+            val err = repo.deleteCategory(categoryClientId)
+            if (err != null) {
+                onResult(err)
+                return@launch
+            }
+        } catch (e: Exception) {
+            onResult(e.message ?: "Error")
+            return@launch
+        }
+        publish()
+        onResult(null)
+    }
+
     fun deleteProduct(productClientId: String) = viewModelScope.launch {
         try {
             repo.deleteProduct(productClientId)
@@ -915,6 +961,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     headers = listOf("Date", "Department", "Status", "Tgt", "Prod", "Rej", "Good", "Down", "Pend", "Eff"),
                     widths = floatArrayOf(64f, 104f, 58f, 42f, 56f, 52f, 42f, 46f, 46f, 35f),
                     rows = reportRows(standard),
+                    totals = listOf(
+                        "Total", "", "",
+                        standard.sumOf { it.targetQty }.toString(),
+                        standard.sumOf { it.producedQty }.toString(),
+                        standard.sumOf { it.rejectedQty }.toString(),
+                        standard.sumOf { it.goodQty }.toString(),
+                        standard.sumOf { it.downtimeMinutes }.toString(),
+                        standard.sumOf { it.pendingQty }.toString(),
+                        "",
+                    ),
                 )
             )
         }
@@ -942,6 +998,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                                 b.lotNo ?: "",
                             )
                         },
+                        totals = listOf(
+                            "", "Total", "", "", "",
+                            eBatches.sumOf { it.qtyPulled }.toString(),
+                            eBatches.sumOf { it.bocketPcs ?: 0 }.toString(),
+                            eBatches.sumOf { it.pendingProcess ?: 0 }.toString(),
+                            eBatches.sumOf { it.readyDispatch ?: 0 }.toString(),
+                            eBatches.sumOf { it.repairingB ?: 0 }.toString(),
+                            "",
+                        ),
                     )
                 )
                 val eDispatches = _state.value.dispatchesFor(e)
@@ -1043,6 +1108,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                             item.productName ?: "",
                         )
                     },
+                    totals = listOf(
+                        "", "Total", "", "",
+                        _state.value.itemsFor(e).sumOf { it.pcs }.toString(),
+                        _state.value.itemsFor(e).sumOf { it.rejectedPcs }.toString(),
+                        fmtD(_state.value.itemsFor(e).sumOf { it.sqft ?: 0.0 }),
+                        "", "", "", "",
+                    ),
                 )
             )
         }
@@ -1052,27 +1124,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Dated inventory report: ready / dispatched / processing as of a calendar date. */
     fun shareInventoryPdf(asOf: String): Uri? = try {
         val blocks = mutableListOf<PdfExporter.Block>()
-        val ready = _state.value.finalInventory(asOf).filter { it.ready > 0 }
-        blocks.add(PdfExporter.Block.Heading("READY FOR DISPATCH (AS OF $asOf)"))
-        if (ready.isEmpty()) {
-            blocks.add(PdfExporter.Block.Heading("Nothing ready."))
-        } else {
-            blocks.add(
-                PdfExporter.Block.Table(
-                    headers = listOf("Product", "Thk", "Size", "Ready", "Rep-B"),
-                    widths = floatArrayOf(160f, 60f, 90f, 70f, 70f),
-                    rows = ready.map { i ->
-                        listOf(
-                            i.productName,
-                            i.thicknessMm?.toString() ?: "",
-                            if (i.sizeLength != null && i.sizeWidth != null) "${fmtD(i.sizeLength)}x${fmtD(i.sizeWidth)}" else "",
-                            i.ready.toString(),
-                            i.repairingB.toString(),
-                        )
-                    },
-                )
-            )
-        }
         val sent = _state.value.dispatchedStock(asOf)
         if (sent.isNotEmpty()) {
             blocks.add(PdfExporter.Block.Heading("DISPATCHED (UP TO $asOf)"))
@@ -1117,6 +1168,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         val processing = _state.value.processingStock(asOf)
+        if (sent.isEmpty() && processing.isEmpty()) {
+            blocks.add(PdfExporter.Block.Heading("Nothing to report for this date."))
+        }
         if (processing.isNotEmpty()) {
             blocks.add(PdfExporter.Block.Heading("WAITING FOR PROCESSING (AS OF $asOf)"))
             blocks.add(

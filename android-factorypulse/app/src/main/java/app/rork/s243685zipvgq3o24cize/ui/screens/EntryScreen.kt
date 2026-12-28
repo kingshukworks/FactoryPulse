@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,7 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Lock
@@ -58,6 +59,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -919,7 +921,7 @@ private fun LotFormCard(
     var notesVal by remember(editing?.clientId) { mutableStateOf(editing?.notes ?: "") }
     var error by remember { mutableStateOf<String?>(null) }
     val good = (items - rejected).coerceAtLeast(0)
-    val productOptions = state.products
+    val productCatalog = state.productCatalog()
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize()) {
@@ -976,7 +978,7 @@ private fun LotFormCard(
                     HpField(stringResource(R.string.out_time), outTime, { outTime = it }, Modifier.weight(1f))
                     TextButton(onClick = { outTime = nowHm() }, modifier = Modifier.height(56.dp)) { Text(stringResource(R.string.now_btn)) }
                 }
-                ProductField(stringResource(R.string.product_name), productName, { productName = it }, productOptions, Modifier.fillMaxWidth())
+                ProductField(stringResource(R.string.product_name), productName, { productName = it }, productCatalog, Modifier.fillMaxWidth())
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     HpField(stringResource(R.string.glue_line), glueLine, { glueLine = it }, Modifier.weight(1f))
                     HpField(stringResource(R.string.na_field), naValue, { naValue = it }, Modifier.weight(1f))
@@ -1178,7 +1180,7 @@ private fun ItemFormCard(
     var naValue by remember(editing?.clientId) { mutableStateOf(editing?.naValue ?: "") }
     var productName by remember(editing?.clientId) { mutableStateOf(editing?.productName ?: "") }
     var error by remember { mutableStateOf<String?>(null) }
-    val productOptions = state.products
+    val productCatalog = state.productCatalog()
 
     val sqftPreview = pcs.toIntOrNull()?.let { p ->
         lengthFt.toDoubleOrNull()?.let { l ->
@@ -1232,7 +1234,7 @@ private fun ItemFormCard(
                 }
                 HpField(stringResource(R.string.glue_line), glueLine, { glueLine = it }, Modifier.fillMaxWidth())
                 HpField(stringResource(R.string.na_field), naValue, { naValue = it }, Modifier.fillMaxWidth())
-                ProductField(stringResource(R.string.product_name), productName, { productName = it }, productOptions, Modifier.fillMaxWidth())
+                ProductField(stringResource(R.string.product_name), productName, { productName = it }, productCatalog, Modifier.fillMaxWidth())
                 error?.let {
                     Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
                 }
@@ -1993,49 +1995,112 @@ private class DispatchLine(lotNo: String = "", qty: String = "") {
     var qty by mutableStateOf(qty)
 }
 
-/** Product name picker: type freely or pick from the factory's known products. */
+/** Product selector: tap to pick from the factory catalog in a full-screen list. */
 @Composable
 private fun ProductField(
     label: String,
     value: String,
     onChange: (String) -> Unit,
-    catalog: List<Product>,
+    catalog: List<Pair<String, List<Product>>>,
     modifier: Modifier = Modifier,
 ) {
-    var expanded by remember { mutableStateOf(false) }
-    Box(modifier) {
-        OutlinedTextField(
-            value = value,
-            onValueChange = { onChange(it); expanded = true },
-            label = { Text(label) },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.medium,
-            trailingIcon = {
-                IconButton(onClick = { expanded = !expanded }) {
-                    Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
-                }
-            },
-        )
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            val grouped = catalog.groupBy { it.category }
-            val known = listOf("Plywood", "Blockboard")
-            (known.filter { grouped.containsKey(it) } + grouped.keys.filter { it !in known }).forEach { cat ->
+    var showPicker by remember { mutableStateOf(false) }
+    Card(
+        onClick = { showPicker = true },
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
                 Text(
-                    cat,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                grouped[cat].orEmpty().sortedBy { it.name.lowercase() }.forEach { p ->
-                    DropdownMenuItem(
-                        text = { Text(p.name) },
-                        onClick = {
-                            onChange(p.name)
-                            expanded = false
-                        },
-                    )
+                Text(
+                    value.ifEmpty { stringResource(R.string.select_product) },
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Medium,
+                )
+            }
+            Icon(
+                Icons.Filled.ArrowDropDown,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+            )
+        }
+    }
+    if (showPicker) {
+        Dialog(onDismissRequest = { showPicker = false }) {
+            Surface(
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.background,
+                modifier = Modifier.fillMaxWidth().fillMaxHeight(0.8f),
+            ) {
+                Column(Modifier.fillMaxSize()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            stringResource(R.string.select_product),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(onClick = { showPicker = false }) {
+                            Text(stringResource(R.string.cancel))
+                        }
+                    }
+                    Column(
+                        modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
+                    ) {
+                        catalog.forEach { (cat, products) ->
+                            Text(
+                                cat,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
+                            )
+                            products.forEach { p ->
+                                val selected = p.name.equals(value, ignoreCase = true)
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            onChange(p.name)
+                                            showPicker = false
+                                        }
+                                        .background(
+                                            if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                                            else Color.Transparent
+                                        )
+                                        .padding(horizontal = 20.dp, vertical = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        p.name,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    if (selected) {
+                                        Icon(
+                                            Icons.Filled.Check,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
