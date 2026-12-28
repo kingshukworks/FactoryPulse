@@ -304,4 +304,5 @@
     <string name="err_lots_required">Add at least one lot entry before finalizing the shift.</string>
     <string name="err_glue_required">Please enter Glue Line</string>
     <string name="err_na_required">Please enter N.A</string>
+    <string name="err_eod_glue_na">Enter Glue Line and N.A for every EOD item before finalizing the shift. Tap ✏️ on an EOD item to fill them.</string>
 </resources>

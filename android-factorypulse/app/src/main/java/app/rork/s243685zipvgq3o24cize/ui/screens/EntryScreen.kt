@@ -491,11 +491,16 @@ fun EntryDetailScreen(state: UiState, viewModel: AppViewModel, entryClientId: St
                         if (isHotPress && lots.isEmpty() && state.itemsFor(entry).isEmpty()) {
                             toast(R.string.err_lots_required)
                         } else if (isHotPress) {
-                            // Finalize shift: auto-generate the EOD items once,
-                            // then open the consumables chart to lock the shift.
-                            chartFinalize = true
-                            viewModel.generateEodItems(entry.clientId) {
-                                showChart = true
+                            val eodItems = state.itemsFor(entry)
+                            if (eodItems.any { it.glueLine.isNullOrBlank() || it.naValue.isNullOrBlank() }) {
+                                toast(R.string.err_eod_glue_na)
+                            } else {
+                                // Finalize shift: auto-generate the EOD items once,
+                                // then open the consumables chart to lock the shift.
+                                chartFinalize = true
+                                viewModel.generateEodItems(entry.clientId) {
+                                    showChart = true
+                                }
                             }
                         } else {
                             showFinalizeConfirm = true
@@ -941,8 +946,6 @@ private fun LotWizardCard(
     var inTime by remember(editing?.clientId, template?.clientId) { mutableStateOf(editing?.inTime ?: "") }
     var outTime by remember(editing?.clientId, template?.clientId) { mutableStateOf(editing?.outTime ?: "") }
     var productName by remember(editing?.clientId, template?.clientId) { mutableStateOf(editing?.productName ?: src?.productName ?: "") }
-    var glueLine by remember(editing?.clientId, template?.clientId) { mutableStateOf(editing?.glueLine ?: src?.glueLine ?: "") }
-    var naValue by remember(editing?.clientId, template?.clientId) { mutableStateOf(editing?.naValue ?: src?.naValue ?: "") }
     var notesVal by remember(editing?.clientId, template?.clientId) { mutableStateOf(editing?.notes ?: "") }
     var error by remember { mutableStateOf<String?>(null) }
     val good = (items - rejected).coerceAtLeast(0)
@@ -1094,10 +1097,6 @@ private fun LotWizardCard(
                         HpField(stringResource(R.string.out_time), outTime, { outTime = it }, Modifier.weight(1f))
                         TextButton(onClick = { outTime = nowHm() }, modifier = Modifier.height(56.dp)) { Text(stringResource(R.string.now_btn)) }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        HpField(stringResource(R.string.glue_line), glueLine, { glueLine = it }, Modifier.weight(1f))
-                        HpField(stringResource(R.string.na_field), naValue, { naValue = it }, Modifier.weight(1f))
-                    }
                     OutlinedTextField(
                         value = lotNo,
                         onValueChange = { lotNo = it },
@@ -1147,21 +1146,11 @@ private fun LotWizardCard(
                             val len = lengthFt.toDoubleOrNull()
                             val wid = widthFt.toDoubleOrNull()
                             val thick = thickness.toIntOrNull()
-                            if (glueLine.trim().isEmpty()) {
-                                error = context.getString(R.string.err_glue_required)
-                                return@BigButton
-                            }
-                            if (naValue.trim().isEmpty()) {
-                                error = context.getString(R.string.err_na_required)
-                                return@BigButton
-                            }
                             if (editing == null) {
                                 viewModel.addLot(
                                     entry.clientId, lotNo, items, rej, reason,
                                     len, wid, thick, ply, pressure, temperature,
                                     inTime, outTime, productName,
-                                    glueLine = glueLine.trim().takeIf { it.isNotEmpty() },
-                                    naValue = naValue.trim().takeIf { it.isNotEmpty() },
                                     notes = notesVal.trim().takeIf { it.isNotEmpty() },
                                 ) { err ->
                                     if (err == null) onSaved() else error = err
@@ -1171,8 +1160,6 @@ private fun LotWizardCard(
                                     editing.clientId, lotNo, items, rej, reason,
                                     len, wid, thick, ply, pressure, temperature,
                                     inTime, outTime, productName,
-                                    glueLine = glueLine.trim().takeIf { it.isNotEmpty() },
-                                    naValue = naValue.trim().takeIf { it.isNotEmpty() },
                                     notes = notesVal.trim().takeIf { it.isNotEmpty() },
                                 ) { err ->
                                     if (err == null) onSaved() else error = err
@@ -1361,8 +1348,6 @@ private fun LotFormCard(
                                     entry.clientId, lotNo, items, rej, reason,
                                     len, wid, thick, ply, pressure, temperature,
                                     inTime, outTime, productName,
-                                    glueLine = glueLine.trim().takeIf { it.isNotEmpty() },
-                                    naValue = naValue.trim().takeIf { it.isNotEmpty() },
                                     notes = notesVal.trim().takeIf { it.isNotEmpty() },
                                 ) { err ->
                                     if (err == null) onSaved() else error = err
@@ -1372,8 +1357,6 @@ private fun LotFormCard(
                                     editing.clientId, lotNo, items, rej, reason,
                                     len, wid, thick, ply, pressure, temperature,
                                     inTime, outTime, productName,
-                                    glueLine = glueLine.trim().takeIf { it.isNotEmpty() },
-                                    naValue = naValue.trim().takeIf { it.isNotEmpty() },
                                     notes = notesVal.trim().takeIf { it.isNotEmpty() },
                                 ) { err ->
                                     if (err == null) onSaved() else error = err

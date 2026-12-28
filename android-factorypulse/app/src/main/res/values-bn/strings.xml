@@ -304,4 +304,5 @@
     <string name="err_lots_required">শিফট চূড়ান্ত করার আগে অন্তত একটি লট এন্ট্রি করুন।</string>
     <string name="err_glue_required">অনুগ্রহ করে গ্লু লাইন লিখুন</string>
     <string name="err_na_required">অনুগ্রহ করে N.A লিখুন</string>
+    <string name="err_eod_glue_na">শিফট চূড়ান্ত করার আগে প্রতিটি EOD আইটেমে গ্লু লাইন এবং N.A লিখুন। কোনো EOD আইটেমে ✏️ চেপে পূরণ করুন।</string>
 </resources>
