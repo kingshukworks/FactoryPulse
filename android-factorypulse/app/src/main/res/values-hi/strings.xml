@@ -245,8 +245,8 @@
     <!-- v2.0: dispatch workflow, auto-calculated checks, custom date range -->
     <string name="lot_no">लॉट नंबर</string>
     <string name="lot_no_optional">लॉट नंबर (वैकल्पिक)</string>
-    <string name="lot_notes_hint">नोट (RF / रीफेस आदि)</string>
-    <string name="pending_auto_hint">पेंडिंग फॉर प्रोसेस अपने आप बनती है: पुल्ड − बॉकेट − रेडी − रिपेयरिंग।</string>
+    <string name="lot_notes_hint">नोट</string>
+    <string name="pending_auto_hint">पेंडिंग फॉर प्रोसेस अपने आप बनती है: पुल्ड − बॉकेट।</string>
     <string name="dispatch_log">डिस्पैच रजिस्टर</string>
     <string name="record_dispatch">डिस्पैच दर्ज करें</string>
     <string name="dispatch_qty">डिस्पैच मात्रा</string>
@@ -255,6 +255,10 @@
     <string name="no_dispatches">अभी कोई डिस्पैच दर्ज नहीं है।</string>
     <string name="err_dispatch_lot">डिस्पैच के लिए लॉट नंबर लिखें</string>
     <string name="err_dispatch_qty">इस लॉट की रेडी मात्रा के भीतर 1 से लेकर मात्रा दर्ज करें</string>
+    <string name="err_repairing_range">रिपेयरिंग (B) पेंडिंग पीस से ज़्यादा नहीं हो सकती</string>
+    <string name="err_dispatch_duplicate">एक डिस्पैच में हर लॉट केवल एक बार आ सकता है</string>
+    <string name="add_lot_line">और लॉट जोड़ें</string>
+    <string name="pick_lots_hint">नीचे से लॉट चुनें, या हर लाइन में लॉट नंबर लिखें</string>
     <string name="auto_generate_eod">लॉट से EOD आइटम अपने आप बनाएं</string>
     <string name="eod_generated">%1$d EOD पंक्तियाँ बनीं</string>
     <string name="eod_none">जोड़ने को कुछ नहीं — EOD आइटम पहले से लॉट को कवर करते हैं</string>

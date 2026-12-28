@@ -958,8 +958,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 blocks.add(PdfExporter.Block.Heading("HOT PRESS LOTS - $dept / ${e.entryDate}"))
                 blocks.add(
                     PdfExporter.Block.Table(
-                        headers = listOf("Lot No", "Product", "Size", "Thk", "Ply", "Pressure", "Temp", "Sqft", "In"),
-                        widths = floatArrayOf(52f, 80f, 62f, 36f, 36f, 56f, 50f, 52f, 42f),
+                        headers = listOf("Lot No", "Product", "Size", "Thk", "Ply", "Pressure", "Temp", "Sqft", "In", "Out"),
+                        widths = floatArrayOf(48f, 72f, 56f, 34f, 32f, 52f, 46f, 48f, 42f, 42f),
                         rows = eLots.map { l ->
                             listOf(
                                 l.lotNumber,
@@ -971,6 +971,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                                 l.temperature ?: "",
                                 l.sqft?.let { fmtD(it) } ?: "",
                                 l.inTime ?: "",
+                                l.outTime ?: "",
                             )
                         },
                     )

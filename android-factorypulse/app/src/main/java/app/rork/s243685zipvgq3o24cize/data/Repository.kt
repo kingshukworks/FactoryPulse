@@ -446,9 +446,12 @@ class Repository(private val store: LocalStore, private val api: SupabaseApi) {
     }
 
     private fun mergeEntries(server: List<ProductionEntry>, local: List<ProductionEntry>): List<ProductionEntry> {
-        val serverIds = server.mapNotNull { it.id }.toSet()
         val serverClientIds = server.map { it.clientId }.toSet()
-        val localOnly = local.filter { (it.id == null || it.id !in serverIds) && it.clientId !in serverClientIds }
+        // A local row survives a merge only while it is still queued for upload:
+        // once synced, the server copy is the source of truth, so a row that was
+        // deleted on another device disappears here too instead of coming back.
+        val pendingIds = data.pending.map { it.clientId }.toSet()
+        val localOnly = local.filter { it.clientId !in serverClientIds && it.clientId in pendingIds }
         return (localOnly + server).sortedWith(
             compareByDescending<ProductionEntry> { it.entryDate }.thenByDescending { it.createdAt ?: "" }
         )
@@ -456,19 +459,22 @@ class Repository(private val store: LocalStore, private val api: SupabaseApi) {
 
     private fun mergeLots(server: List<Lot>, local: List<Lot>): List<Lot> {
         val serverClientIds = server.map { it.clientId }.toSet()
-        val localOnly = local.filter { it.clientId !in serverClientIds && it.clientId !in data.pendingLotDeletes }
+        val pendingIds = data.pendingLots.map { it.clientId }.toSet()
+        val localOnly = local.filter { it.clientId !in serverClientIds && it.clientId in pendingIds && it.clientId !in data.pendingLotDeletes }
         return (localOnly + server).sortedWith(compareBy<Lot> { it.createdAt ?: "9999" }.thenBy { it.clientId })
     }
 
     private fun mergeBatches(server: List<FinishingBatch>, local: List<FinishingBatch>): List<FinishingBatch> {
         val serverClientIds = server.map { it.clientId }.toSet()
-        val localOnly = local.filter { it.clientId !in serverClientIds && it.clientId !in data.pendingBatchDeletes }
+        val pendingIds = data.pendingBatches.map { it.clientId }.toSet()
+        val localOnly = local.filter { it.clientId !in serverClientIds && it.clientId in pendingIds && it.clientId !in data.pendingBatchDeletes }
         return (localOnly + server).sortedWith(compareBy<FinishingBatch> { it.createdAt ?: "9999" }.thenBy { it.clientId })
     }
 
     private fun mergeDispatches(server: List<Dispatch>, local: List<Dispatch>): List<Dispatch> {
         val serverClientIds = server.map { it.clientId }.toSet()
-        val localOnly = local.filter { it.clientId !in serverClientIds && it.clientId !in data.pendingDispatchDeletes }
+        val pendingIds = data.pendingDispatches.map { it.clientId }.toSet()
+        val localOnly = local.filter { it.clientId !in serverClientIds && it.clientId in pendingIds && it.clientId !in data.pendingDispatchDeletes }
         return (localOnly + server).sortedWith(compareBy<Dispatch> { it.createdAt ?: "9999" }.thenBy { it.clientId })
     }
 
@@ -560,7 +566,8 @@ class Repository(private val store: LocalStore, private val api: SupabaseApi) {
 
     private fun mergeItems(server: List<ProductionItem>, local: List<ProductionItem>): List<ProductionItem> {
         val serverClientIds = server.map { it.clientId }.toSet()
-        val localOnly = local.filter { it.clientId !in serverClientIds && it.clientId !in data.pendingItemDeletes }
+        val pendingIds = data.pendingItems.map { it.clientId }.toSet()
+        val localOnly = local.filter { it.clientId !in serverClientIds && it.clientId in pendingIds && it.clientId !in data.pendingItemDeletes }
         return (localOnly + server).sortedWith(compareBy<ProductionItem> { it.createdAt ?: "9999" }.thenBy { it.clientId })
     }
 

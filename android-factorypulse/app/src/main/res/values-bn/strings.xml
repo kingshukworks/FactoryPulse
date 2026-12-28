@@ -245,8 +245,8 @@
     <!-- v2.0: dispatch workflow, auto-calculated checks, custom date range -->
     <string name="lot_no">লট নম্বর</string>
     <string name="lot_no_optional">লট নম্বর (ঐচ্ছিক)</string>
-    <string name="lot_notes_hint">নোট (RF / রিফেস ইত্যাদি)</string>
-    <string name="pending_auto_hint">প্রসেসের অপেক্ষায় স্বয়ংক্রিয়ভাবে হিসাব হয়: পুলড − বকেট − রেডি − রিপেয়ারিং।</string>
+    <string name="lot_notes_hint">নোট</string>
+    <string name="pending_auto_hint">প্রসেসের অপেক্ষায় স্বয়ংক্রিয়ভাবে হিসাব হয়: পুলড − বকেট।</string>
     <string name="dispatch_log">ডিসপ্যাচ রেজিস্টার</string>
     <string name="record_dispatch">ডিসপ্যাচ রেকর্ড করুন</string>
     <string name="dispatch_qty">ডিসপ্যাচের পরিমাণ</string>
@@ -255,6 +255,10 @@
     <string name="no_dispatches">এখনও কোনো ডিসপ্যাচ রেকর্ড করা হয়েছে না।</string>
     <string name="err_dispatch_lot">ডিসপ্যাচের লট নম্বর লিখুন</string>
     <string name="err_dispatch_qty">এই লটের রেডি পরিমাণের মধ্যে ১ থেকে পরিমাণ লিখুন</string>
+    <string name="err_repairing_range">রিপেয়ারিং (B) পেন্ডিং পিসের বেশি হতে পারে না</string>
+    <string name="err_dispatch_duplicate">এক ডিসপ্যাচে প্রতিটি লট শুধুমাত্র একবার আসতে পারে</string>
+    <string name="add_lot_line">আরও লট যোগ করুন</string>
+    <string name="pick_lots_hint">নীচের লটগুলি থেকে বেছে নিন, বা প্রতি লাইনে লট নম্বর লিখুন</string>
     <string name="auto_generate_eod">লট থেকে EOD আইটেম স্বয়ংক্রিয়ভাবে তৈরি করুন</string>
     <string name="eod_generated">%1$dটি EOD সারি তৈরি হয়েছে</string>
     <string name="eod_none">যোগ করার কিছু নেই — EOD আইটেম ইতিমধ্যে লটগুলি কভার করে</string>
