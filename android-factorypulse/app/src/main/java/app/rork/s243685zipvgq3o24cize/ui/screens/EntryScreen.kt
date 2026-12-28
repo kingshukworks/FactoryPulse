@@ -446,13 +446,6 @@ fun EntryDetailScreen(state: UiState, viewModel: AppViewModel, entryClientId: St
                         viewModel.deleteItem(item.clientId)
                         toast(R.string.item_deleted)
                     } },
-                    onAutoGenerate = {
-                        viewModel.generateEodItems(entry.clientId) { n ->
-                            if (n > 0) {
-                                Toast.makeText(context, context.getString(R.string.eod_generated, n), Toast.LENGTH_LONG).show()
-                            } else toast(R.string.eod_none)
-                        }
-                    },
                 )
             }
 
@@ -495,11 +488,15 @@ fun EntryDetailScreen(state: UiState, viewModel: AppViewModel, entryClientId: St
                 BigButton(
                     text = stringResource(R.string.finalize_shift),
                     onClick = {
-                        if (isHotPress && state.itemsFor(entry).isEmpty()) {
-                            toast(R.string.err_items_required)
+                        if (isHotPress && lots.isEmpty() && state.itemsFor(entry).isEmpty()) {
+                            toast(R.string.err_lots_required)
                         } else if (isHotPress) {
+                            // Finalize shift: auto-generate the EOD items once,
+                            // then open the consumables chart to lock the shift.
                             chartFinalize = true
-                            showChart = true
+                            viewModel.generateEodItems(entry.clientId) {
+                                showChart = true
+                            }
                         } else {
                             showFinalizeConfirm = true
                         }
@@ -1150,11 +1147,21 @@ private fun LotWizardCard(
                             val len = lengthFt.toDoubleOrNull()
                             val wid = widthFt.toDoubleOrNull()
                             val thick = thickness.toIntOrNull()
+                            if (glueLine.trim().isEmpty()) {
+                                error = context.getString(R.string.err_glue_required)
+                                return@BigButton
+                            }
+                            if (naValue.trim().isEmpty()) {
+                                error = context.getString(R.string.err_na_required)
+                                return@BigButton
+                            }
                             if (editing == null) {
                                 viewModel.addLot(
                                     entry.clientId, lotNo, items, rej, reason,
                                     len, wid, thick, ply, pressure, temperature,
                                     inTime, outTime, productName,
+                                    glueLine = glueLine.trim().takeIf { it.isNotEmpty() },
+                                    naValue = naValue.trim().takeIf { it.isNotEmpty() },
                                     notes = notesVal.trim().takeIf { it.isNotEmpty() },
                                 ) { err ->
                                     if (err == null) onSaved() else error = err
@@ -1164,6 +1171,8 @@ private fun LotWizardCard(
                                     editing.clientId, lotNo, items, rej, reason,
                                     len, wid, thick, ply, pressure, temperature,
                                     inTime, outTime, productName,
+                                    glueLine = glueLine.trim().takeIf { it.isNotEmpty() },
+                                    naValue = naValue.trim().takeIf { it.isNotEmpty() },
                                     notes = notesVal.trim().takeIf { it.isNotEmpty() },
                                 ) { err ->
                                     if (err == null) onSaved() else error = err
@@ -1352,6 +1361,8 @@ private fun LotFormCard(
                                     entry.clientId, lotNo, items, rej, reason,
                                     len, wid, thick, ply, pressure, temperature,
                                     inTime, outTime, productName,
+                                    glueLine = glueLine.trim().takeIf { it.isNotEmpty() },
+                                    naValue = naValue.trim().takeIf { it.isNotEmpty() },
                                     notes = notesVal.trim().takeIf { it.isNotEmpty() },
                                 ) { err ->
                                     if (err == null) onSaved() else error = err
@@ -1361,6 +1372,8 @@ private fun LotFormCard(
                                     editing.clientId, lotNo, items, rej, reason,
                                     len, wid, thick, ply, pressure, temperature,
                                     inTime, outTime, productName,
+                                    glueLine = glueLine.trim().takeIf { it.isNotEmpty() },
+                                    naValue = naValue.trim().takeIf { it.isNotEmpty() },
                                     notes = notesVal.trim().takeIf { it.isNotEmpty() },
                                 ) { err ->
                                     if (err == null) onSaved() else error = err
@@ -1563,6 +1576,10 @@ private fun ItemFormCard(
                         error = context.getString(R.string.err_pcs)
                     } else if (rejVal < 0 || rejVal > pcsVal) {
                         error = context.getString(R.string.err_rejected_range)
+                    } else if (glueLine.trim().isEmpty()) {
+                        error = context.getString(R.string.err_glue_required)
+                    } else if (naValue.trim().isEmpty()) {
+                        error = context.getString(R.string.err_na_required)
                     } else {
                         val sl = lengthFt.toDoubleOrNull()
                         val sw = widthFt.toDoubleOrNull()
@@ -2532,13 +2549,12 @@ private fun ConsumablesChartDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 CONSUMABLE_KEYS.forEach { key ->
-                    OutlinedTextField(
-                        value = values[key] ?: "",
-                        onValueChange = { v -> values = values + (key to v) },
-                        label = { Text(consumableLabels[key]?.let { stringResource(it) } ?: (CONSUMABLE_ENGLISH[key] ?: key)) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.medium,
+                    HpField(
+                        consumableLabels[key]?.let { stringResource(it) } ?: (CONSUMABLE_ENGLISH[key] ?: key),
+                        values[key] ?: "",
+                        { v -> values = values + (key to v) },
+                        Modifier.fillMaxWidth(),
+                        number = true,
                     )
                 }
                 error?.let {

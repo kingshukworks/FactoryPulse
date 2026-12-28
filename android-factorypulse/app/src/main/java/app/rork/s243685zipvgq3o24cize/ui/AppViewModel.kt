@@ -758,12 +758,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Auto-create EOD rows from the entry's lots; onResult gets the count created. */
+    private var generatingEod = false
     fun generateEodItems(entryClientId: String, onResult: (Int) -> Unit) = viewModelScope.launch {
+        if (generatingEod) return@launch
         var count = 0
+        generatingEod = true
         try {
             count = repo.generateEodItems(entryClientId)
         } catch (_: Exception) {
         }
+        generatingEod = false
         publish()
         onResult(count)
     }

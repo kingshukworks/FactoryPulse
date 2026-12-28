@@ -301,4 +301,7 @@
     <string name="sync_problem">अपलोड समस्या: %1$s</string>
     <string name="retry_now">अभी दोबारा कोशिश करें</string>
     <string name="step_of">चरण %1$d / %2$d</string>
+    <string name="err_lots_required">शिफ्ट finalize करने से पहले कम से कम एक लॉट एंट्री करें।</string>
+    <string name="err_glue_required">कृपया ग्लू लाइन भरें</string>
+    <string name="err_na_required">कृपया N.A भरें</string>
 </resources>

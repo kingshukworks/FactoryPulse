@@ -301,4 +301,7 @@
     <string name="sync_problem">আপলোড সমস্যা: %1$s</string>
     <string name="retry_now">এখনই আবার চেষ্টা করুন</string>
     <string name="step_of">ধাপ %1$d / %2$d</string>
+    <string name="err_lots_required">শিফট চূড়ান্ত করার আগে অন্তত একটি লট এন্ট্রি করুন।</string>
+    <string name="err_glue_required">অনুগ্রহ করে গ্লু লাইন লিখুন</string>
+    <string name="err_na_required">অনুগ্রহ করে N.A লিখুন</string>
 </resources>

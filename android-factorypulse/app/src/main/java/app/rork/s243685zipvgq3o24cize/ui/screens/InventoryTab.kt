@@ -66,6 +66,7 @@ fun InventoryTab(state: UiState, viewModel: AppViewModel, onPreviewActive: (Bool
     val dispatched = remember(state.dispatches) { state.dispatchedStock() }
     var showDatePicker by remember { mutableStateOf(false) }
     var showPreview by remember { mutableStateOf(false) }
+    LaunchedEffect(showPreview) { onPreviewActive(showPreview) }
     var reportDate by remember { mutableStateOf<String?>(null) }
 
     if (showDatePicker) {
@@ -107,8 +108,6 @@ fun InventoryTab(state: UiState, viewModel: AppViewModel, onPreviewActive: (Bool
             return
         }
     }
-
-    LaunchedEffect(showPreview) { onPreviewActive(showPreview) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),

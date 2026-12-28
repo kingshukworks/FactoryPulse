@@ -75,6 +75,7 @@ internal fun ReportsTab(state: UiState, viewModel: AppViewModel, onOpenEntry: (S
     var showRangePicker by remember { mutableStateOf(false) }
     var showShareDialog by remember { mutableStateOf(false) }
     var showPdfPreview by remember { mutableStateOf(false) }
+    LaunchedEffect(showPdfPreview) { onPreviewActive(showPdfPreview) }
 
     val today = LocalDate.now()
     fun parseOrNull(raw: String?): LocalDate? = raw?.let { r -> runCatching { LocalDate.parse(r) }.getOrNull() }
@@ -272,8 +273,6 @@ internal fun ReportsTab(state: UiState, viewModel: AppViewModel, onOpenEntry: (S
         )
         return
     }
-
-    LaunchedEffect(showPdfPreview) { onPreviewActive(showPdfPreview) }
 }
 
 private fun shareFile(context: Context, uri: Uri, mime: String) {
