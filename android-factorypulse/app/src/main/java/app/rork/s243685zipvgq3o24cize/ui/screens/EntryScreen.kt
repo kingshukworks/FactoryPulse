@@ -74,6 +74,9 @@ import app.rork.s243685zipvgq3o24cize.data.Lot
 import app.rork.s243685zipvgq3o24cize.data.Product
 import app.rork.s243685zipvgq3o24cize.data.ProductionEntry
 import app.rork.s243685zipvgq3o24cize.data.FinishingBatch
+import app.rork.s243685zipvgq3o24cize.data.fmtCalc
+import app.rork.s243685zipvgq3o24cize.data.glueLineCalc
+import app.rork.s243685zipvgq3o24cize.data.naValueCalc
 import app.rork.s243685zipvgq3o24cize.data.ProductionItem
 import app.rork.s243685zipvgq3o24cize.data.StockLine
 import app.rork.s243685zipvgq3o24cize.ui.AppViewModel
@@ -1487,8 +1490,6 @@ private fun ItemFormCard(
     var rejected by remember(editing?.clientId) { mutableStateOf(editing?.rejectedPcs?.let { if (it == 0) "" else it.toString() } ?: "") }
     var ply by remember(editing?.clientId) { mutableStateOf(editing?.ply ?: "") }
     var outTime by remember(editing?.clientId) { mutableStateOf(editing?.outTime ?: "") }
-    var glueLine by remember(editing?.clientId) { mutableStateOf(editing?.glueLine ?: "") }
-    var naValue by remember(editing?.clientId) { mutableStateOf(editing?.naValue ?: "") }
     var productName by remember(editing?.clientId) { mutableStateOf(editing?.productName ?: "") }
     var error by remember { mutableStateOf<String?>(null) }
     val productCatalog = state.productCatalog()
@@ -1498,6 +1499,9 @@ private fun ItemFormCard(
             widthFt.toDoubleOrNull()?.let { w -> l * w * p }
         }
     }
+    // Glue line and N.A are calculated from size, thickness, qty and plies.
+    val glueCalc = glueLineCalc(lengthFt.toDoubleOrNull(), widthFt.toDoubleOrNull(), thickness.toIntOrNull(), pcs.toIntOrNull(), ply.toIntOrNull())
+    val naCalc = naValueCalc(lengthFt.toDoubleOrNull(), widthFt.toDoubleOrNull(), thickness.toIntOrNull(), pcs.toIntOrNull())
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize()) {
@@ -1543,8 +1547,10 @@ private fun ItemFormCard(
                         color = MaterialTheme.colorScheme.primary,
                     )
                 }
-                HpField(stringResource(R.string.glue_line), glueLine, { glueLine = it }, Modifier.fillMaxWidth())
-                HpField(stringResource(R.string.na_field), naValue, { naValue = it }, Modifier.fillMaxWidth())
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    CalcStat(stringResource(R.string.glue_line), glueCalc, Modifier.weight(1f))
+                    CalcStat(stringResource(R.string.na_field), naCalc, Modifier.weight(1f))
+                }
                 ProductField(stringResource(R.string.product_name), productName, { productName = it }, productCatalog, Modifier.fillMaxWidth())
                 error?.let {
                     Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
@@ -1559,20 +1565,18 @@ private fun ItemFormCard(
                         error = context.getString(R.string.err_pcs)
                     } else if (rejVal < 0 || rejVal > pcsVal) {
                         error = context.getString(R.string.err_rejected_range)
-                    } else if (glueLine.trim().isEmpty()) {
-                        error = context.getString(R.string.err_glue_required)
-                    } else if (naValue.trim().isEmpty()) {
-                        error = context.getString(R.string.err_na_required)
+                    } else if (glueCalc == null || naCalc == null) {
+                        error = context.getString(R.string.err_calc_missing)
                     } else {
                         val sl = lengthFt.toDoubleOrNull()
                         val sw = widthFt.toDoubleOrNull()
                         val th = thickness.toIntOrNull()
                         if (editing == null) {
-                            viewModel.addItem(entryClientId, sl, sw, th, pcsVal, rejVal, glueLine, naValue, productName, ply = ply.trim().takeIf { it.isNotEmpty() }, outTime = outTime.trim().takeIf { it.isNotEmpty() }) { err2 ->
+                            viewModel.addItem(entryClientId, sl, sw, th, pcsVal, rejVal, glueCalc?.let { fmtCalc(it) }, naCalc?.let { fmtCalc(it) }, productName, ply = ply.trim().takeIf { it.isNotEmpty() }, outTime = outTime.trim().takeIf { it.isNotEmpty() }) { err2 ->
                                 if (err2 == null) onSaved() else error = err2
                             }
                         } else {
-                            viewModel.updateItem(editing.clientId, sl, sw, th, pcsVal, rejVal, glueLine, naValue, productName, ply = ply.trim().takeIf { it.isNotEmpty() }, outTime = outTime.trim().takeIf { it.isNotEmpty() }) { err2 ->
+                            viewModel.updateItem(editing.clientId, sl, sw, th, pcsVal, rejVal, glueCalc?.let { fmtCalc(it) }, naCalc?.let { fmtCalc(it) }, productName, ply = ply.trim().takeIf { it.isNotEmpty() }, outTime = outTime.trim().takeIf { it.isNotEmpty() }) { err2 ->
                                 if (err2 == null) onSaved() else error = err2
                             }
                         }
@@ -1581,6 +1585,24 @@ private fun ItemFormCard(
                 modifier = Modifier.fillMaxWidth().padding(16.dp).navigationBarsPadding(),
             )
         }
+    }
+}
+
+/** Read-only auto-calculated value (Glue line / N.A) shown as a labelled stat. */
+@Composable
+private fun CalcStat(label: String, value: Double?, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            value?.let { fmtCalc(it) } ?: "—",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = if (value == null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+        )
     }
 }
 

@@ -305,4 +305,5 @@
     <string name="err_glue_required">অনুগ্রহ করে গ্লু লাইন লিখুন</string>
     <string name="err_na_required">অনুগ্রহ করে N.A লিখুন</string>
     <string name="err_eod_glue_na">শিফট চূড়ান্ত করার আগে প্রতিটি EOD আইটেমে গ্লু লাইন এবং N.A লিখুন। কোনো EOD আইটেমে ✏️ চেপে পূরণ করুন।</string>
+    <string name="err_calc_missing">সাইজ, বেধ, পিস এবং প্লাই লিখুন — গ্লু লাইন এবং N.A নিজে নিজে হিসাব হয়।</string>
 </resources>

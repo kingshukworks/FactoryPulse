@@ -1129,7 +1129,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         _state.value.itemsFor(e).sumOf { it.pcs }.toString(),
                         _state.value.itemsFor(e).sumOf { it.rejectedPcs }.toString(),
                         fmtD(_state.value.itemsFor(e).sumOf { it.sqft ?: 0.0 }),
-                        "", "", "", "",
+                        _state.value.itemsFor(e).mapNotNull { it.glueLine?.toDoubleOrNull() }.sum().let { if (it == 0.0) "" else fmtD(it) },
+                        _state.value.itemsFor(e).mapNotNull { it.naValue?.toDoubleOrNull() }.sum().let { if (it == 0.0) "" else fmtD(it) },
+                        "", "", "",
                     ),
                 )
             )

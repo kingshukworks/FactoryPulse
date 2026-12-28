@@ -35,6 +35,24 @@ data class Product(
     @SerialName("created_at") val createdAt: String? = null,
 )
 
+/**
+ * Factory formulas for Hot Press EOD items (1 ft = 0.305 m):
+ * N.A (m2)  = length(m) x width(m) x thickness(mm) x qty / 4
+ * Glue line = length(m) x width(m) x thickness(mm) x qty x (plies - 1)
+ */
+fun naValueCalc(sizeLenFt: Double?, sizeWidFt: Double?, thicknessMm: Int?, qty: Int?): Double? {
+    if (sizeLenFt == null || sizeWidFt == null || thicknessMm == null || qty == null) return null
+    return sizeLenFt * 0.305 * sizeWidFt * 0.305 * thicknessMm * qty / 4.0
+}
+
+fun glueLineCalc(sizeLenFt: Double?, sizeWidFt: Double?, thicknessMm: Int?, qty: Int?, plies: Int?): Double? {
+    if (sizeLenFt == null || sizeWidFt == null || thicknessMm == null || qty == null || plies == null || plies < 1) return null
+    return sizeLenFt * 0.305 * sizeWidFt * 0.305 * thicknessMm * qty * (plies - 1)
+}
+
+/** One decimal, e.g. 2232.6 */
+fun fmtCalc(v: Double): String = String.format(java.util.Locale.US, "%.1f", v)
+
 /** One entry of the factory's product category list (managed by managers). */
 @Serializable
 data class ProductCategory(

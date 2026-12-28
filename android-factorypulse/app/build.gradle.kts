@@ -13,8 +13,8 @@ android {
         applicationId = "app.rork.s243685zipvgq3o24cize"
         minSdk = 24
         targetSdk = 36
-        versionCode = 23
-        versionName = "3.0.3"
+        versionCode = 24
+        versionName = "3.0.4"
     }
 
     buildTypes {

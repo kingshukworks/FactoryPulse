@@ -305,4 +305,5 @@
     <string name="err_glue_required">कृपया ग्लू लाइन भरें</string>
     <string name="err_na_required">कृपया N.A भरें</string>
     <string name="err_eod_glue_na">शिफ्ट finalize करने से पहले हर EOD आइटम में ग्लू लाइन और N.A भरें। किसी EOD आइटम पर ✏️ दबाकर भरें।</string>
+    <string name="err_calc_missing">साइज़, थिकनेस, पीस और प्लाई भरें — ग्लू लाइन और N.A अपने आप निकलते हैं।</string>
 </resources>

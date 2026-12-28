@@ -305,4 +305,5 @@
     <string name="err_glue_required">Please enter Glue Line</string>
     <string name="err_na_required">Please enter N.A</string>
     <string name="err_eod_glue_na">Enter Glue Line and N.A for every EOD item before finalizing the shift. Tap ✏️ on an EOD item to fill them.</string>
+    <string name="err_calc_missing">Enter size, thickness, pcs and plies — Glue Line and N.A are calculated automatically.</string>
 </resources>
