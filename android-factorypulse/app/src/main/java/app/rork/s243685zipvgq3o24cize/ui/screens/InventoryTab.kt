@@ -21,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -58,7 +59,7 @@ private fun title(p: String, t: Int?, l: Double?, w: Double?): String =
 /** Inventory for everyone: ready finished goods first, then pieces waiting for processing. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun InventoryTab(state: UiState, viewModel: AppViewModel) {
+fun InventoryTab(state: UiState, viewModel: AppViewModel, onPreviewActive: (Boolean) -> Unit) {
     val context = LocalContext.current
     val dispatch = remember(state.batches, state.dispatches) { state.finalInventory().filter { it.ready > 0 } }
     val processing = remember(state.batches) { state.processingStock() }
@@ -103,8 +104,11 @@ fun InventoryTab(state: UiState, viewModel: AppViewModel) {
                 },
                 onClose = { showPreview = false },
             )
+            return
         }
     }
+
+    LaunchedEffect(showPreview) { onPreviewActive(showPreview) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),

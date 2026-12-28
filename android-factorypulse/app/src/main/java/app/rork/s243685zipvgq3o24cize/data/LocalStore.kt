@@ -45,6 +45,8 @@ data class LocalData(
     val language: String = "en",
     /** When the last server sync round-trip succeeded on this phone. */
     val lastSyncAt: String? = null,
+    /** Why pending rows could not be uploaded, shown on the Data status card. */
+    val lastSyncError: String? = null,
     val demoSeeded: Boolean = false,
 )
 

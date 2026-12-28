@@ -169,6 +169,25 @@ class Repository(private val store: LocalStore, private val api: SupabaseApi) {
         persist()
     }
 
+    /** Remember why pending rows could not be uploaded, shown on the Data status card. */
+    private fun noteSyncError(message: String) {
+        val trimmed = message.trim().take(200).ifEmpty { "Unknown error" }
+        if (data.lastSyncError != trimmed) set(data.copy(lastSyncError = trimmed))
+    }
+
+    private fun pendingCount(): Int =
+        data.pending.size + data.pendingLots.size + data.pendingItems.size + data.pendingBatches.size +
+            data.pendingDispatches.size + data.pendingProducts.size + data.pendingCategories.size +
+            data.pendingLotDeletes.size + data.pendingItemDeletes.size + data.pendingBatchDeletes.size +
+            data.pendingDispatchDeletes.size + data.pendingEntryDeletes.size + data.pendingProfileDeletes.size +
+            data.pendingProductDeletes.size + data.pendingCategoryDeletes.size
+
+    /** "Last synced" is stamped only when every pending row is confirmed on the server. */
+    private fun stampSynced() {
+        if (pendingCount() > 0) return
+        set(data.copy(lastSyncAt = java.time.LocalDateTime.now().toString(), lastSyncError = null))
+    }
+
     // ---- Session ----
 
     fun restoreSession(): Session? = data.session
@@ -319,7 +338,7 @@ class Repository(private val store: LocalStore, private val api: SupabaseApi) {
         val session = data.session ?: throw ApiError("Not signed in")
         try {
             val result = block(session.accessToken)
-            set(data.copy(lastSyncAt = java.time.LocalDateTime.now().toString()))
+            stampSynced()
             return result
         } catch (e: ApiError) {
             val msg = e.message ?: ""
@@ -341,7 +360,7 @@ class Repository(private val store: LocalStore, private val api: SupabaseApi) {
                 )
             )
             val result = block(newToken)
-            set(data.copy(lastSyncAt = java.time.LocalDateTime.now().toString()))
+            stampSynced()
             return result
         }
     }
@@ -567,9 +586,11 @@ private suspend fun syncPendingCategories(token: String) {
             val msg = e.message ?: ""
             if (msg.contains("duplicate", ignoreCase = true) || msg.contains("client_id", ignoreCase = true)) {
             } else {
+                noteSyncError(msg)
                 remaining.add(c)
             }
         } catch (_: Exception) {
+            noteSyncError("Network error - will retry")
             remaining.add(c)
         }
     }
@@ -586,6 +607,7 @@ private suspend fun syncCategoryDeletes(token: String) {
         try {
             api.deleteRows("product_categories", "client_id", cid, token)
         } catch (_: Exception) {
+            noteSyncError("Network error - will retry")
             remaining.add(cid)
         }
     }
@@ -636,9 +658,11 @@ private suspend fun syncPendingProducts(token: String) {
             if (msg.contains("duplicate", ignoreCase = true) || msg.contains("client_id", ignoreCase = true)) {
                 // Already synced from another device/session — drop it.
             } else {
+                noteSyncError(msg)
                 remaining.add(p)
             }
         } catch (_: Exception) {
+            noteSyncError("Network error - will retry")
             remaining.add(p)
         }
     }
@@ -655,6 +679,7 @@ private suspend fun syncProductDeletes(token: String) {
         try {
             api.deleteRows("products", "client_id", cid, token)
         } catch (_: Exception) {
+            noteSyncError("Network error - will retry")
             remaining.add(cid)
         }
     }
@@ -686,9 +711,11 @@ private fun mergeDispatches(server: List<Dispatch>, local: List<Dispatch>): List
                 if (msg.contains("duplicate", ignoreCase = true) || msg.contains("client_id", ignoreCase = true)) {
                     // Already synced from another device/session — drop it.
                 } else {
+                    noteSyncError(msg)
                     remaining.add(d)
                 }
             } catch (_: Exception) {
+                noteSyncError("Network error - will retry")
                 remaining.add(d)
             }
         }
@@ -705,6 +732,7 @@ private fun mergeDispatches(server: List<Dispatch>, local: List<Dispatch>): List
             try {
                 api.deleteRows("dispatches", "client_id", cid, token)
             } catch (_: Exception) {
+                noteSyncError("Network error - will retry")
                 remaining.add(cid)
             }
         }
@@ -729,9 +757,11 @@ private fun mergeDispatches(server: List<Dispatch>, local: List<Dispatch>): List
                 if (msg.contains("duplicate", ignoreCase = true) || msg.contains("client_id", ignoreCase = true)) {
                     // Already synced from another device/session — drop it.
                 } else {
+                    noteSyncError(msg)
                     remaining.add(batch)
                 }
             } catch (_: Exception) {
+                noteSyncError("Network error - will retry")
                 remaining.add(batch)
             }
         }
@@ -748,6 +778,7 @@ private fun mergeDispatches(server: List<Dispatch>, local: List<Dispatch>): List
             try {
                 api.deleteRows("finishing_batches", "client_id", cid, token)
             } catch (_: Exception) {
+                noteSyncError("Network error - will retry")
                 remaining.add(cid)
             }
         }
@@ -779,9 +810,11 @@ private fun mergeDispatches(server: List<Dispatch>, local: List<Dispatch>): List
                 if (msg.contains("duplicate", ignoreCase = true) || msg.contains("client_id", ignoreCase = true)) {
                     // Already synced from another device/session — drop it.
                 } else {
+                    noteSyncError(msg)
                     remaining.add(item)
                 }
             } catch (_: Exception) {
+                noteSyncError("Network error - will retry")
                 remaining.add(item)
             }
         }
@@ -798,6 +831,7 @@ private fun mergeDispatches(server: List<Dispatch>, local: List<Dispatch>): List
             try {
                 api.deleteRows("production_items", "client_id", cid, token)
             } catch (_: Exception) {
+                noteSyncError("Network error - will retry")
                 remaining.add(cid)
             }
         }
@@ -826,9 +860,11 @@ private fun mergeDispatches(server: List<Dispatch>, local: List<Dispatch>): List
                 if (msg.contains("duplicate", ignoreCase = true) || msg.contains("client_id", ignoreCase = true)) {
                     // Already synced from another device/session — drop it.
                 } else {
+                    noteSyncError(msg)
                     remaining.add(entry)
                 }
             } catch (_: Exception) {
+                noteSyncError("Network error - will retry")
                 remaining.add(entry)
             }
         }
@@ -853,9 +889,11 @@ private fun mergeDispatches(server: List<Dispatch>, local: List<Dispatch>): List
                 if (msg.contains("duplicate", ignoreCase = true) || msg.contains("client_id", ignoreCase = true)) {
                     // Already synced from another device/session — drop it.
                 } else {
+                    noteSyncError(msg)
                     remaining.add(lot)
                 }
             } catch (_: Exception) {
+                noteSyncError("Network error - will retry")
                 remaining.add(lot)
             }
         }
@@ -872,6 +910,7 @@ private fun mergeDispatches(server: List<Dispatch>, local: List<Dispatch>): List
             try {
                 api.deleteRows("lots", "client_id", cid, token)
             } catch (_: Exception) {
+                noteSyncError("Network error - will retry")
                 remaining.add(cid)
             }
         }
@@ -1556,6 +1595,7 @@ private fun mergeDispatches(server: List<Dispatch>, local: List<Dispatch>): List
             try {
                 api.deleteRows("production_entries", "client_id", cid, token)
             } catch (_: Exception) {
+                noteSyncError("Network error - will retry")
                 remaining.add(cid)
             }
         }

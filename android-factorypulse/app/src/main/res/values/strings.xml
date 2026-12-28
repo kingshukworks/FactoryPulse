@@ -297,6 +297,8 @@
     <string name="data_status_title">Data status</string>
     <string name="last_synced_at">Last synced: %1$s</string>
     <string name="not_synced_yet">Not synced yet — open the app with internet once.</string>
-    <string name="waiting_to_sync">%1$d item(s) still waiting to sync. Keep the app online.</string>
+    <string name="waiting_to_sync">%1$d item(s) saved on this phone, waiting to upload. They retry automatically every few seconds.</string>
+    <string name="sync_problem">Upload problem: %1$s</string>
+    <string name="retry_now">Retry now</string>
     <string name="step_of">Step %1$d of %2$d</string>
 </resources>

@@ -38,6 +38,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -64,7 +65,7 @@ import java.time.format.DateTimeFormatter
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
-internal fun ReportsTab(state: UiState, viewModel: AppViewModel, onOpenEntry: (String) -> Unit) {
+internal fun ReportsTab(state: UiState, viewModel: AppViewModel, onOpenEntry: (String) -> Unit, onPreviewActive: (Boolean) -> Unit) {
     val context = LocalContext.current
     var period by rememberSaveable { mutableStateOf("today") }
     var pickedDept by rememberSaveable { mutableStateOf<String?>(null) }
@@ -269,7 +270,10 @@ internal fun ReportsTab(state: UiState, viewModel: AppViewModel, onOpenEntry: (S
             },
             onClose = { showPdfPreview = false },
         )
+        return
     }
+
+    LaunchedEffect(showPdfPreview) { onPreviewActive(showPdfPreview) }
 }
 
 private fun shareFile(context: Context, uri: Uri, mime: String) {

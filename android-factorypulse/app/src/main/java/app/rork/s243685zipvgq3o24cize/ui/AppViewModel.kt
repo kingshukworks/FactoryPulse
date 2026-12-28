@@ -60,6 +60,7 @@ data class UiState(
     val pendingProductIds: Set<String> = emptySet(),
     val pendingCategoryIds: Set<String> = emptySet(),
     val lastSyncAt: String? = null,
+    val lastSyncError: String? = null,
     val language: String = "en",
 ) {
     /** How many local changes are still waiting to reach the server. */
@@ -213,7 +214,9 @@ data class UiState(
         data class Key(val p: String, val t: Int?, val l: Double?, val w: Double?)
         val pending = mutableMapOf<Key, Int>()
         batchesAsOf(asOf).forEach { b ->
-            val q = b.pendingProcess ?: 0
+            // Pcs already marked Ready (or sent for repair) are no longer waiting
+            // for processing and must not be pulled again.
+            val q = ((b.pendingProcess ?: 0) - (b.readyDispatch ?: 0) - (b.repairingB ?: 0)).coerceAtLeast(0)
             if (q > 0) {
                 val key = Key(b.productName.trim().lowercase(), b.thicknessMm, b.sizeLength, b.sizeWidth)
                 pending[key] = (pending[key] ?: 0) + q
@@ -241,7 +244,9 @@ data class UiState(
         val pending = mutableMapOf<Key, Int>()
         batches.forEach { b ->
             if (b.entryId == excludeEntryId) return@forEach
-            val q = b.pendingProcess ?: 0
+            // Pcs already marked Ready (or sent for repair) are no longer waiting
+            // for processing and must not be pulled again.
+            val q = ((b.pendingProcess ?: 0) - (b.readyDispatch ?: 0) - (b.repairingB ?: 0)).coerceAtLeast(0)
             if (q > 0) {
                 val key = Key(b.productName.trim().lowercase(), b.thicknessMm, b.sizeLength, b.sizeWidth, b.productionDate ?: "")
                 pending[key] = (pending[key] ?: 0) + q
@@ -326,6 +331,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 pendingProductIds = d.pendingProducts.map { p -> p.clientId }.toSet(),
                 pendingCategoryIds = d.pendingCategories.map { c -> c.clientId }.toSet(),
                 lastSyncAt = d.lastSyncAt,
+                lastSyncError = d.lastSyncError,
                 language = d.language,
             )
         }

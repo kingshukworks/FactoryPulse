@@ -138,6 +138,16 @@ internal fun SettingsTab(state: UiState, viewModel: AppViewModel, onLanguageChan
                         color = MaterialTheme.colorScheme.tertiary,
                         fontWeight = FontWeight.SemiBold,
                     )
+                    state.lastSyncError?.let {
+                        Text(
+                            stringResource(R.string.sync_problem, it),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                    TextButton(onClick = { viewModel.refresh() }, modifier = Modifier.height(44.dp)) {
+                        Text(stringResource(R.string.retry_now), fontWeight = FontWeight.SemiBold)
+                    }
                 }
             }
         }

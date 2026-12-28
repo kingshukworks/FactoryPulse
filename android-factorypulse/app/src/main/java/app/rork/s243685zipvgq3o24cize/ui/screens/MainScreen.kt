@@ -36,6 +36,7 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -74,6 +75,8 @@ fun MainScreen(state: UiState, viewModel: AppViewModel, onLanguageChanged: () ->
     val sel = selectedIndex.coerceIn(0, tabs.size - 1)
     var showEntry by rememberSaveable { mutableStateOf(false) }
     var detailClientId by rememberSaveable { mutableStateOf<String?>(null) }
+    var previewActive by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(selectedIndex) { previewActive = false }
 
     if (showEntry) {
         BackHandler { showEntry = false }
@@ -110,7 +113,7 @@ fun MainScreen(state: UiState, viewModel: AppViewModel, onLanguageChanged: () ->
             }
         },
         floatingActionButton = {
-            if (tabs[sel].route != "settings" && tabs[sel].route != "inventory" && state.departments.isNotEmpty()) {
+            if (tabs[sel].route != "settings" && tabs[sel].route != "inventory" && !previewActive && state.departments.isNotEmpty()) {
                 ExtendedFloatingActionButton(
                     onClick = { showEntry = true },
                     containerColor = MaterialTheme.colorScheme.primary,
@@ -130,9 +133,9 @@ fun MainScreen(state: UiState, viewModel: AppViewModel, onLanguageChanged: () ->
         ) {
             when (tabs[sel].route) {
                 "home" -> HomeTab(state = state, onNewEntry = { showEntry = true }, onOpenEntry = { detailClientId = it })
-                "inventory" -> InventoryTab(state = state, viewModel = viewModel)
+                "inventory" -> InventoryTab(state = state, viewModel = viewModel, onPreviewActive = { previewActive = it })
                 "dashboard" -> DashboardTab(state = state, viewModel = viewModel)
-                "reports" -> ReportsTab(state = state, viewModel = viewModel, onOpenEntry = { detailClientId = it })
+                "reports" -> ReportsTab(state = state, viewModel = viewModel, onOpenEntry = { detailClientId = it }, onPreviewActive = { previewActive = it })
                 "departments" -> DepartmentsTab(state = state, viewModel = viewModel)
                 "settings" -> SettingsTab(state = state, viewModel = viewModel, onLanguageChanged = onLanguageChanged)
             }
