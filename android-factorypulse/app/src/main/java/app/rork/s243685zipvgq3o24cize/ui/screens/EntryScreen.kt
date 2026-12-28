@@ -67,6 +67,7 @@ import app.rork.s243685zipvgq3o24cize.R
 import app.rork.s243685zipvgq3o24cize.data.CONSUMABLE_ENGLISH
 import app.rork.s243685zipvgq3o24cize.data.CONSUMABLE_KEYS
 import app.rork.s243685zipvgq3o24cize.data.Lot
+import app.rork.s243685zipvgq3o24cize.data.Product
 import app.rork.s243685zipvgq3o24cize.data.ProductionEntry
 import app.rork.s243685zipvgq3o24cize.data.FinishingBatch
 import app.rork.s243685zipvgq3o24cize.data.ProductionItem
@@ -346,6 +347,7 @@ fun EntryDetailScreen(state: UiState, viewModel: AppViewModel, entryClientId: St
     var editingItem by remember { mutableStateOf<ProductionItem?>(null) }
     var showPullFlow by remember { mutableStateOf(false) }
     var editingBatch by remember { mutableStateOf<FinishingBatch?>(null) }
+    var pendingDelete by remember { mutableStateOf<(() -> Unit)?>(null) }
     var showDispatchForm by remember { mutableStateOf(false) }
 
     fun toast(res: Int) = Toast.makeText(context, context.getString(res), Toast.LENGTH_LONG).show()
@@ -436,10 +438,10 @@ fun EntryDetailScreen(state: UiState, viewModel: AppViewModel, entryClientId: St
                     canEdit = canEdit,
                     onAdd = { editingItem = null; showItemForm = true },
                     onEdit = { editingItem = it; showItemForm = true },
-                    onDelete = {
-                        viewModel.deleteItem(it.clientId)
+                    onDelete = { item -> pendingDelete = {
+                        viewModel.deleteItem(item.clientId)
                         toast(R.string.item_deleted)
-                    },
+                    } },
                     onAutoGenerate = {
                         viewModel.generateEodItems(entry.clientId) { n ->
                             if (n > 0) {
@@ -469,10 +471,10 @@ fun EntryDetailScreen(state: UiState, viewModel: AppViewModel, entryClientId: St
                         editable = canEdit,
                         isPending = lot.clientId in state.pendingLotIds,
                         onEdit = { editingLot = lot; showLotForm = true },
-                        onDelete = {
+                        onDelete = { pendingDelete = {
                             viewModel.deleteLot(lot.clientId)
                             toast(R.string.lot_deleted)
-                        },
+                        } },
                     )
                 }
             }
@@ -550,6 +552,25 @@ fun EntryDetailScreen(state: UiState, viewModel: AppViewModel, entryClientId: St
             onSaved = {
                 showPullFlow = false
                 toast(R.string.entry_saved)
+            },
+        )
+    }
+
+    pendingDelete?.let { action ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text(stringResource(R.string.delete_confirm_title), fontWeight = FontWeight.Bold) },
+            text = { Text(stringResource(R.string.delete_confirm_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingDelete = null
+                    action()
+                }) {
+                    Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDelete = null }) { Text(stringResource(R.string.cancel)) }
             },
         )
     }
@@ -898,7 +919,7 @@ private fun LotFormCard(
     var notesVal by remember(editing?.clientId) { mutableStateOf(editing?.notes ?: "") }
     var error by remember { mutableStateOf<String?>(null) }
     val good = (items - rejected).coerceAtLeast(0)
-    val productOptions = remember(state.lots, state.items, state.batches) { knownProducts(state) }
+    val productOptions = state.products
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize()) {
@@ -1157,7 +1178,7 @@ private fun ItemFormCard(
     var naValue by remember(editing?.clientId) { mutableStateOf(editing?.naValue ?: "") }
     var productName by remember(editing?.clientId) { mutableStateOf(editing?.productName ?: "") }
     var error by remember { mutableStateOf<String?>(null) }
-    val productOptions = remember(state.lots, state.items, state.batches) { knownProducts(state) }
+    val productOptions = state.products
 
     val sqftPreview = pcs.toIntOrNull()?.let { p ->
         lengthFt.toDoubleOrNull()?.let { l ->
@@ -1423,6 +1444,7 @@ private fun DispatchSection(
     onAdd: () -> Unit,
 ) {
     val rows = remember(state.dispatches, entry.clientId) { state.dispatchesFor(entry) }
+    var confirmDelete by remember { mutableStateOf<String?>(null) }
     SectionTitle(stringResource(R.string.dispatch_log))
     if (rows.isEmpty()) {
         Text(
@@ -1460,7 +1482,7 @@ private fun DispatchSection(
                             )
                         }
                         if (canEdit) {
-                            TextButton(onClick = { viewModel.deleteDispatch(d.clientId) }, modifier = Modifier.height(40.dp)) {
+                            TextButton(onClick = { confirmDelete = d.clientId }, modifier = Modifier.height(40.dp)) {
                                 Icon(Icons.Filled.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
                             }
                         }
@@ -1487,6 +1509,24 @@ private fun DispatchSection(
                 }
             }
         }
+    }
+    confirmDelete?.let { cid ->
+        AlertDialog(
+            onDismissRequest = { confirmDelete = null },
+            title = { Text(stringResource(R.string.delete_confirm_title), fontWeight = FontWeight.Bold) },
+            text = { Text(stringResource(R.string.delete_confirm_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmDelete = null
+                    viewModel.deleteDispatch(cid)
+                }) {
+                    Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDelete = null }) { Text(stringResource(R.string.cancel)) }
+            },
+        )
     }
     if (canEdit) {
         BigButton(
@@ -1947,21 +1987,6 @@ private fun BatchFormCard(
     }
 }
 
-/** Common plywood grades, merged with the factory's own product names. */
-private val DEFAULT_PRODUCTS = listOf(
-    "Commercial Ply", "MR Grade", "BWR Grade", "BWP Grade", "Marine Ply",
-    "Film Faced", "Shuttering Ply", "Flush Door",
-)
-
-/** Product names already used by the factory, so old entries stay pickable. */
-private fun knownProducts(state: UiState): List<String> =
-    (DEFAULT_PRODUCTS +
-        state.lots.mapNotNull { it.productName?.trim()?.takeIf(String::isNotEmpty) } +
-        state.items.mapNotNull { it.productName?.trim()?.takeIf(String::isNotEmpty) } +
-        state.batches.mapNotNull { it.productName.trim().takeIf(String::isNotEmpty) })
-        .distinctBy { it.lowercase() }
-        .sorted()
-
 /** One lot + quantity line of a multi-lot dispatch. */
 private class DispatchLine(lotNo: String = "", qty: String = "") {
     var lotNo by mutableStateOf(lotNo)
@@ -1974,7 +1999,7 @@ private fun ProductField(
     label: String,
     value: String,
     onChange: (String) -> Unit,
-    options: List<String>,
+    catalog: List<Product>,
     modifier: Modifier = Modifier,
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -1993,14 +2018,25 @@ private fun ProductField(
             },
         )
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            options.forEach { opt ->
-                DropdownMenuItem(
-                    text = { Text(opt) },
-                    onClick = {
-                        onChange(opt)
-                        expanded = false
-                    },
+            val grouped = catalog.groupBy { it.category }
+            val known = listOf("Plywood", "Blockboard")
+            (known.filter { grouped.containsKey(it) } + grouped.keys.filter { it !in known }).forEach { cat ->
+                Text(
+                    cat,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                 )
+                grouped[cat].orEmpty().sortedBy { it.name.lowercase() }.forEach { p ->
+                    DropdownMenuItem(
+                        text = { Text(p.name) },
+                        onClick = {
+                            onChange(p.name)
+                            expanded = false
+                        },
+                    )
+                }
             }
         }
     }

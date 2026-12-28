@@ -274,4 +274,13 @@
     <string name="pick_date">Pick date</string>
     <string name="generate_report">Generate report</string>
     <string name="from_pending">Pending from earlier shift</string>
+    <string name="products_title">Products</string>
+    <string name="products_hint">Product list used in Hot Press forms. Changes reach every phone.</string>
+    <string name="manage_products">Manage products</string>
+    <string name="add_product">Add product</string>
+    <string name="edit_product">Edit product</string>
+    <string name="err_product_name">Enter a product name</string>
+    <string name="delete_confirm_title">Delete this?</string>
+    <string name="delete_confirm_body">It will also be removed from every phone after sync.</string>
+    <string name="delete">Delete</string>
 </resources>

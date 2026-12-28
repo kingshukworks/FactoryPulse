@@ -274,4 +274,13 @@
     <string name="pick_date">तारीख़ चुनें</string>
     <string name="generate_report">रिपोर्ट बनाएँ</string>
     <string name="from_pending">पिछली शिफ्ट से लंबित</string>
+    <string name="products_title">उत्पाद</string>
+    <string name="products_hint">हॉट प्रेस फॉर्म में दिखने वाली उत्पाद सूची। बदलाव हर फ़ोन तक पहुँचते हैं।</string>
+    <string name="manage_products">उत्पाद प्रबंधित करें</string>
+    <string name="add_product">उत्पाद जोड़ें</string>
+    <string name="edit_product">उत्पाद बदलें</string>
+    <string name="err_product_name">उत्पाद का नाम लिखें</string>
+    <string name="delete_confirm_title">यह हटाएँ?</string>
+    <string name="delete_confirm_body">सिंक के बाद यह हर फ़ोन से भी हट जाएगा।</string>
+    <string name="delete">हटाएँ</string>
 </resources>

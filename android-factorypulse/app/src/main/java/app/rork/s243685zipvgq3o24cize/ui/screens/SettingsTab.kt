@@ -4,6 +4,7 @@ import androidx.compose.material.icons.outlined.LockReset
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -22,6 +23,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.outlined.Logout
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -32,6 +34,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -50,6 +53,7 @@ import androidx.compose.ui.unit.sp
 import app.rork.s243685zipvgq3o24cize.BuildConfig
 import app.rork.s243685zipvgq3o24cize.R
 import app.rork.s243685zipvgq3o24cize.data.Profile
+import app.rork.s243685zipvgq3o24cize.data.Product
 import app.rork.s243685zipvgq3o24cize.ui.AppViewModel
 import app.rork.s243685zipvgq3o24cize.ui.UiState
 
@@ -58,6 +62,7 @@ internal fun SettingsTab(state: UiState, viewModel: AppViewModel, onLanguageChan
     val context = LocalContext.current
     var confirmDemo by remember { mutableStateOf(false) }
     var showAddSupervisor by remember { mutableStateOf(false) }
+    var showProducts by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -103,6 +108,26 @@ internal fun SettingsTab(state: UiState, viewModel: AppViewModel, onLanguageChan
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+        }
+
+        if (state.isManager) {
+            Card(shape = MaterialTheme.shapes.large) {
+                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        stringResource(R.string.products_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        stringResource(R.string.products_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Button(onClick = { showProducts = true }) {
+                        Text(stringResource(R.string.manage_products), fontWeight = FontWeight.SemiBold)
+                    }
+                }
             }
         }
 
@@ -227,6 +252,11 @@ internal fun SettingsTab(state: UiState, viewModel: AppViewModel, onLanguageChan
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+
+    if (showProducts) {
+        BackHandler { showProducts = false }
+        ProductManagerCard(state, viewModel) { showProducts = false }
     }
 
     if (showAddSupervisor) {
@@ -577,4 +607,188 @@ private fun AddSupervisorDialog(state: UiState, viewModel: AppViewModel, onClose
             TextButton(onClick = { if (!busy) onClose() }) { Text(stringResource(R.string.cancel)) }
         },
     )
+}
+
+/** Full-screen product catalog editor for owners and admins. */
+@Composable
+private fun ProductManagerCard(state: UiState, viewModel: AppViewModel, onClose: () -> Unit) {
+    val context = LocalContext.current
+    var newName by remember { mutableStateOf("") }
+    var newCategory by remember { mutableStateOf("Plywood") }
+    var editing by remember { mutableStateOf<Product?>(null) }
+    var editName by remember { mutableStateOf("") }
+    var editCategory by remember { mutableStateOf("Plywood") }
+    var confirmDelete by remember { mutableStateOf<Product?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    val categories = listOf("Plywood", "Blockboard")
+
+    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(Modifier.fillMaxSize()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    stringResource(R.string.products_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = onClose, modifier = Modifier.height(48.dp)) {
+                    Text(stringResource(R.string.cancel), fontWeight = FontWeight.SemiBold)
+                }
+            }
+            Column(
+                Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Card(shape = MaterialTheme.shapes.large) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(R.string.add_product), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        OutlinedTextField(
+                            value = newName,
+                            onValueChange = { newName = it },
+                            label = { Text(stringResource(R.string.product_name)) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = MaterialTheme.shapes.medium,
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            categories.forEach { cat ->
+                                FilterChip(
+                                    selected = newCategory == cat,
+                                    onClick = { newCategory = cat },
+                                    label = { Text(cat) },
+                                    modifier = Modifier.height(40.dp),
+                                )
+                            }
+                        }
+                        Button(
+                            onClick = {
+                                if (newName.isBlank()) {
+                                    error = context.getString(R.string.err_product_name)
+                                } else {
+                                    viewModel.addProduct(newName, newCategory) { err ->
+                                        if (err == null) newName = "" else error = err
+                                    }
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth().height(52.dp),
+                        ) {
+                            Text(stringResource(R.string.add_product), fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+                state.productCatalog().forEach { (cat, items) ->
+                    Text(
+                        cat,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    items.forEach { p ->
+                        Card(shape = MaterialTheme.shapes.medium) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(p.name, style = MaterialTheme.typography.titleMedium)
+                                    if (p.clientId in state.pendingProductIds) {
+                                        Text(
+                                            stringResource(R.string.pending_sync),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.tertiary,
+                                            fontWeight = FontWeight.SemiBold,
+                                        )
+                                    }
+                                }
+                                TextButton(onClick = {
+                                    editing = p
+                                    editName = p.name
+                                    editCategory = p.category
+                                }, modifier = Modifier.height(44.dp)) {
+                                    Icon(Icons.Filled.Edit, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                }
+                                TextButton(onClick = { confirmDelete = p }, modifier = Modifier.height(44.dp)) {
+                                    Icon(Icons.Filled.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                                }
+                            }
+                        }
+                    }
+                }
+                error?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
+    }
+
+    editing?.let { p ->
+        AlertDialog(
+            onDismissRequest = { editing = null },
+            title = { Text(stringResource(R.string.edit_product), fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = editName,
+                        onValueChange = { editName = it },
+                        label = { Text(stringResource(R.string.product_name)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.medium,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        categories.forEach { cat ->
+                            FilterChip(
+                                selected = editCategory == cat,
+                                onClick = { editCategory = cat },
+                                label = { Text(cat) },
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val n = editName.trim()
+                    if (n.isEmpty()) {
+                        error = context.getString(R.string.err_product_name)
+                    } else {
+                        viewModel.updateProduct(p.copy(name = n, category = editCategory)) { err ->
+                            if (err == null) editing = null else error = err
+                        }
+                    }
+                }) {
+                    Text(stringResource(R.string.save_entry), fontWeight = FontWeight.SemiBold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { editing = null }) { Text(stringResource(R.string.cancel)) }
+            },
+        )
+    }
+
+    confirmDelete?.let { p ->
+        AlertDialog(
+            onDismissRequest = { confirmDelete = null },
+            title = { Text(stringResource(R.string.delete_confirm_title), fontWeight = FontWeight.Bold) },
+            text = { Text(stringResource(R.string.delete_confirm_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmDelete = null
+                    viewModel.deleteProduct(p.clientId)
+                }) {
+                    Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDelete = null }) { Text(stringResource(R.string.cancel)) }
+            },
+        )
+    }
 }

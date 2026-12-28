@@ -274,4 +274,13 @@
     <string name="pick_date">তারিখ বাছুন</string>
     <string name="generate_report">রিপোর্ট তৈরি করুন</string>
     <string name="from_pending">আগের শিফট থেকে বাকি</string>
+    <string name="products_title">পণ্য</string>
+    <string name="products_hint">হট প্রেস ফর্মে দেখানো পণ্যের তালিকা। পরিবর্তন প্রতিটি ফোনে পৌঁছায়।</string>
+    <string name="manage_products">পণ্য পরিচালনা করুন</string>
+    <string name="add_product">পণ্য যোগ করুন</string>
+    <string name="edit_product">পণ্য সম্পাদনা করুন</string>
+    <string name="err_product_name">পণ্যের নাম লিখুন</string>
+    <string name="delete_confirm_title">এটি মুছবেন?</string>
+    <string name="delete_confirm_body">সিঙ্কের পরে এটি প্রতিটি ফোন থেকেও মুছে যাবে।</string>
+    <string name="delete">মুছুন</string>
 </resources>

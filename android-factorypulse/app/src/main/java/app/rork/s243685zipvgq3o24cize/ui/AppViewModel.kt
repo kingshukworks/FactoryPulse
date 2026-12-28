@@ -21,6 +21,7 @@ import app.rork.s243685zipvgq3o24cize.data.LocalStore
 import app.rork.s243685zipvgq3o24cize.data.StockLine
 import app.rork.s243685zipvgq3o24cize.data.Lot
 import app.rork.s243685zipvgq3o24cize.data.Profile
+import app.rork.s243685zipvgq3o24cize.data.Product
 import app.rork.s243685zipvgq3o24cize.data.ProductionEntry
 import app.rork.s243685zipvgq3o24cize.data.ProductionItem
 import app.rork.s243685zipvgq3o24cize.data.Repository
@@ -47,12 +48,14 @@ data class UiState(
     val items: List<ProductionItem> = emptyList(),
     val batches: List<FinishingBatch> = emptyList(),
     val dispatches: List<Dispatch> = emptyList(),
+    val products: List<Product> = emptyList(),
     val team: List<Profile> = emptyList(),
     val pendingIds: Set<String> = emptySet(),
     val pendingLotIds: Set<String> = emptySet(),
     val pendingItemIds: Set<String> = emptySet(),
     val pendingBatchIds: Set<String> = emptySet(),
     val pendingDispatchIds: Set<String> = emptySet(),
+    val pendingProductIds: Set<String> = emptySet(),
     val language: String = "en",
 ) {
     val hasDemoData: Boolean get() = entries.any { it.isDemo } || departments.any { it.isDemo }
@@ -80,6 +83,16 @@ data class UiState(
         departments.firstOrNull { it.id == entry.departmentId }
 
     fun isHotPressEntry(entry: ProductionEntry): Boolean = departmentFor(entry)?.isHotPress == true
+
+    /** Product catalog grouped by category, Plywood and Blockboard first. */
+    fun productCatalog(): List<Pair<String, List<Product>>> {
+        val grouped = products.groupBy { it.category }
+        val known = listOf("Plywood", "Blockboard")
+        val ordered = mutableListOf<Pair<String, List<Product>>>()
+        known.forEach { cat -> grouped[cat]?.let { ordered.add(cat to it.sortedBy { p -> p.name.lowercase() }) } }
+        grouped.keys.filter { it !in known }.forEach { cat -> ordered.add(cat to grouped[cat].orEmpty().sortedBy { p -> p.name.lowercase() }) }
+        return ordered
+    }
 
     fun lotsFor(entry: ProductionEntry): List<Lot> =
         lots.filter { it.entryId == entry.id }
@@ -295,12 +308,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 items = d.items,
                 batches = d.batches,
                 dispatches = d.dispatches,
+                products = d.products,
                 team = d.team,
                 pendingIds = d.pending.map { p -> p.clientId }.toSet(),
                 pendingLotIds = d.pendingLots.map { l -> l.clientId }.toSet(),
                 pendingItemIds = d.pendingItems.map { i -> i.clientId }.toSet(),
                 pendingBatchIds = d.pendingBatches.map { b -> b.clientId }.toSet(),
                 pendingDispatchIds = d.pendingDispatches.map { d -> d.clientId }.toSet(),
+                pendingProductIds = d.pendingProducts.map { p -> p.clientId }.toSet(),
                 language = d.language,
             )
         }
@@ -648,6 +663,37 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun deleteDispatch(dispatchClientId: String) = viewModelScope.launch {
         try {
             repo.deleteDispatch(dispatchClientId)
+        } catch (_: Exception) {
+        }
+        publish()
+    }
+
+    /** Add a product to the factory catalog (owner/admins). */
+    fun addProduct(name: String, category: String, onResult: (String?) -> Unit) = viewModelScope.launch {
+        try {
+            repo.addProduct(name, category)
+        } catch (e: Exception) {
+            onResult(e.message ?: "Error")
+            return@launch
+        }
+        publish()
+        onResult(null)
+    }
+
+    fun updateProduct(p: Product, onResult: (String?) -> Unit) = viewModelScope.launch {
+        try {
+            repo.updateProduct(p)
+        } catch (e: Exception) {
+            onResult(e.message ?: "Error")
+            return@launch
+        }
+        publish()
+        onResult(null)
+    }
+
+    fun deleteProduct(productClientId: String) = viewModelScope.launch {
+        try {
+            repo.deleteProduct(productClientId)
         } catch (_: Exception) {
         }
         publish()

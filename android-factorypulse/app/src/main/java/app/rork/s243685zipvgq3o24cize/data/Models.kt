@@ -23,6 +23,18 @@ data class Factory(
     val code: String? = null,
 )
 
+/** One entry of the factory's product catalog (Hot Press forms, managed by managers). */
+@Serializable
+data class Product(
+    val id: String? = null,
+    @SerialName("factory_id") val factoryId: String? = null,
+    val name: String = "",
+    val category: String = "Plywood",
+    @SerialName("is_demo") val isDemo: Boolean = false,
+    @SerialName("client_id") val clientId: String = "",
+    @SerialName("created_at") val createdAt: String? = null,
+)
+
 @Serializable
 data class Department(
     val id: String,

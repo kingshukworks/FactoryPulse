@@ -499,6 +499,45 @@ export type Database = {
           },
         ]
       }
+      products: {
+        Row: {
+          category: string
+          client_id: string
+          created_at: string
+          factory_id: string
+          id: string
+          is_demo: boolean
+          name: string
+        }
+        ComputedFields: never
+        Insert: {
+          category?: string
+          client_id: string
+          created_at?: string
+          factory_id: string
+          id?: string
+          is_demo?: boolean
+          name: string
+        }
+        Update: {
+          category?: string
+          client_id?: string
+          created_at?: string
+          factory_id?: string
+          id?: string
+          is_demo?: boolean
+          name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "products_factory_id_fkey"
+            columns: ["factory_id"]
+            isOneToOne: false
+            referencedRelation: "factories"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           created_at: string

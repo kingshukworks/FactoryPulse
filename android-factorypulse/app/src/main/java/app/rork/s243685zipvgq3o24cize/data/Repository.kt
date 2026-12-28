@@ -194,6 +194,9 @@ class Repository(private val store: LocalStore, private val api: SupabaseApi) {
             pendingItemDeletes = emptyList(),
             pendingEntryDeletes = emptyList(),
             pendingProfileDeletes = emptyList(),
+            products = emptyList(),
+            pendingProducts = emptyList(),
+            pendingProductDeletes = emptyList(),
             team = emptyList(),
         )
     )
@@ -348,6 +351,8 @@ class Repository(private val store: LocalStore, private val api: SupabaseApi) {
             syncBatchDeletes(token)
             syncPendingBatches(token)
             syncDispatchDeletes(token)
+            syncPendingProducts(token)
+            syncProductDeletes(token)
             syncPendingDispatches(token)
             syncEntryDeletes(token)
             syncProfileDeletes(token)
@@ -403,7 +408,14 @@ class Repository(private val store: LocalStore, private val api: SupabaseApi) {
                     token
                 ).map { repoJson.decodeFromJsonElement(Dispatch.serializer(), it.jsonObject) }
             }
-            val teamD = async {
+            val productsD = async {
+            api.select(
+                "products",
+                "select=*&factory_id=eq.${profile.factoryId}&order=name.asc",
+                token
+            ).map { repoJson.decodeFromJsonElement(Product.serializer(), it.jsonObject) }
+        }
+        val teamD = async {
                 if (profile.isManager) api.select(
                     "profiles",
                     "select=*&factory_id=eq.${profile.factoryId}&order=full_name.asc",
@@ -418,6 +430,25 @@ class Repository(private val store: LocalStore, private val api: SupabaseApi) {
             val serverItems = itemsD.await()
             val serverBatches = batchesD.await()
             val serverDispatches = dispatchesD.await()
+            var serverProducts = productsD.await()
+            if (serverProducts.isEmpty() && profile.isManager) {
+                // First sync of a new factory: create the starting catalog.
+                try {
+                    api.insert(
+                        "products",
+                        JsonArray(PRODUCT_SEED.map { (name, cat) ->
+                            productPayload(
+                                Product(clientId = newId(), factoryId = profile.factoryId, name = name, category = cat)
+                            )
+                        }),
+                        token,
+                    )
+                    serverProducts = api.select(
+                        "products", "select=*&factory_id=eq.${profile.factoryId}&order=name.asc", token
+                    ).map { repoJson.decodeFromJsonElement(Product.serializer(), it.jsonObject) }
+                } catch (_: Exception) {
+                }
+            }
             val serverTeam = teamD.await()
 
             set(
@@ -431,6 +462,7 @@ class Repository(private val store: LocalStore, private val api: SupabaseApi) {
                     items = mergeItems(serverItems, data.items),
                     batches = mergeBatches(serverBatches, data.batches),
                     dispatches = mergeDispatches(serverDispatches, data.dispatches),
+                    products = mergeProducts(serverProducts, data.products),
                 )
             )
 
@@ -471,7 +503,76 @@ class Repository(private val store: LocalStore, private val api: SupabaseApi) {
         return (localOnly + server).sortedWith(compareBy<FinishingBatch> { it.createdAt ?: "9999" }.thenBy { it.clientId })
     }
 
-    private fun mergeDispatches(server: List<Dispatch>, local: List<Dispatch>): List<Dispatch> {
+/** The factory's starting product catalog, seeded once per factory. */
+private val PRODUCT_SEED = listOf(
+    "MR Okomo" to "Plywood",
+    "SMR Okomo" to "Plywood",
+    "MR Gurjan" to "Plywood",
+    "SMR Gurjan" to "Plywood",
+    "MR BB" to "Blockboard",
+    "TMR BB" to "Blockboard",
+    "Pine BB" to "Blockboard",
+)
+
+private fun productPayload(p: Product): JsonObject = buildJsonObject {
+    put("id", p.id)
+    put("factory_id", p.factoryId)
+    put("name", p.name)
+    put("category", p.category)
+    put("is_demo", p.isDemo)
+    put("client_id", p.clientId)
+}
+
+private fun mergeProducts(server: List<Product>, local: List<Product>): List<Product> {
+    val serverClientIds = server.map { it.clientId }.toSet()
+    val pendingIds = data.pendingProducts.map { it.clientId }.toSet()
+    val localOnly = local.filter { it.clientId !in serverClientIds && it.clientId in pendingIds && it.clientId !in data.pendingProductDeletes }
+    return (localOnly + server).sortedWith(
+        compareBy<Product> { it.category.lowercase() }.thenBy { it.name.lowercase() }
+    )
+}
+
+private suspend fun syncPendingProducts(token: String) {
+    val queue = data.pendingProducts
+    if (queue.isEmpty()) return
+    val remaining = mutableListOf<Product>()
+    for (p in queue) {
+        try {
+            val enriched = p.copy(factoryId = p.factoryId ?: data.profile?.factoryId)
+            api.insert("products", JsonArray(listOf(productPayload(enriched))), token)
+        } catch (e: ApiError) {
+            val msg = e.message ?: ""
+            if (msg.contains("duplicate", ignoreCase = true) || msg.contains("client_id", ignoreCase = true)) {
+                // Already synced from another device/session — drop it.
+            } else {
+                remaining.add(p)
+            }
+        } catch (_: Exception) {
+            remaining.add(p)
+        }
+    }
+    if (remaining.size != queue.size) {
+        set(data.copy(pendingProducts = remaining))
+    }
+}
+
+private suspend fun syncProductDeletes(token: String) {
+    val ids = data.pendingProductDeletes
+    if (ids.isEmpty()) return
+    val remaining = mutableListOf<String>()
+    for (cid in ids) {
+        try {
+            api.deleteRows("products", "client_id", cid, token)
+        } catch (_: Exception) {
+            remaining.add(cid)
+        }
+    }
+    if (remaining.size != ids.size) {
+        set(data.copy(pendingProductDeletes = remaining))
+    }
+}
+
+private fun mergeDispatches(server: List<Dispatch>, local: List<Dispatch>): List<Dispatch> {
         val serverClientIds = server.map { it.clientId }.toSet()
         val pendingIds = data.pendingDispatches.map { it.clientId }.toSet()
         val localOnly = local.filter { it.clientId !in serverClientIds && it.clientId in pendingIds && it.clientId !in data.pendingDispatchDeletes }
@@ -1197,6 +1298,58 @@ class Repository(private val store: LocalStore, private val api: SupabaseApi) {
         try {
             withAuth { syncLotDeletes(it) }
         } catch (_: Exception) {
+        }
+    }
+
+    // ---- Product catalog (owner/admins) ----
+
+    suspend fun addProduct(name: String, category: String) {
+        val p = Product(
+            clientId = newId(),
+            factoryId = data.profile?.factoryId,
+            name = name.trim(),
+            category = category,
+        )
+        set(
+            data.copy(
+                products = data.products + p,
+                pendingProducts = data.pendingProducts + p,
+            )
+        )
+        try {
+            withAuth { syncPendingProducts(it) }
+        } catch (_: Exception) {
+            // Offline: stays queued and syncs later.
+        }
+    }
+
+    suspend fun updateProduct(p: Product) {
+        val queue = data.pendingProducts.filter { it.clientId != p.clientId } + p
+        set(
+            data.copy(
+                products = data.products.map { if (it.clientId == p.clientId) p else it },
+                pendingProducts = queue,
+            )
+        )
+        try {
+            withAuth { syncPendingProducts(it) }
+        } catch (_: Exception) {
+            // Offline: stays queued and syncs later.
+        }
+    }
+
+    suspend fun deleteProduct(productClientId: String) {
+        set(
+            data.copy(
+                products = data.products.filter { it.clientId != productClientId },
+                pendingProducts = data.pendingProducts.filter { it.clientId != productClientId },
+                pendingProductDeletes = data.pendingProductDeletes + productClientId,
+            )
+        )
+        try {
+            withAuth { syncProductDeletes(it) }
+        } catch (_: Exception) {
+            // Offline: delete queued and syncs later.
         }
     }
 
