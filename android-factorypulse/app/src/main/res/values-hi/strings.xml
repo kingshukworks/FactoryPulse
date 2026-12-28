@@ -298,4 +298,5 @@
     <string name="last_synced_at">अंतिम सिंक: %1$s</string>
     <string name="not_synced_yet">अभी तक सिंक नहीं हुआ — इंटरनेट के साथ ऐप एक बार खोलें।</string>
     <string name="waiting_to_sync">%1$d आइटम सिंक होने के लिए बाकी हैं। ऐप ऑनलाइन रखें।</string>
+    <string name="step_of">चरण %1$d / %2$d</string>
 </resources>

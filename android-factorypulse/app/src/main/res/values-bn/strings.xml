@@ -298,4 +298,5 @@
     <string name="last_synced_at">শেষ সিঙ্ক: %1$s</string>
     <string name="not_synced_yet">এখনও সিঙ্ক হয়নি — ইন্টারনেট সহ অ্যাপটি একবার খুলুন।</string>
     <string name="waiting_to_sync">%1$dটি আইটেম সিঙ্ক হওয়ার অপেক্ষায়। অ্যাপ অনলাইন রাখুন।</string>
+    <string name="step_of">ধাপ %1$d / %2$d</string>
 </resources>

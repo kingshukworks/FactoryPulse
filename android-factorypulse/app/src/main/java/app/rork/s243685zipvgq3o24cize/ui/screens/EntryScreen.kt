@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.shape.CircleShape
@@ -58,6 +59,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.platform.LocalContext
@@ -530,19 +532,35 @@ fun EntryDetailScreen(state: UiState, viewModel: AppViewModel, entryClientId: St
     }
 
     if (showLotForm) {
-        LotFormCard(
-            state = state,
-            entry = entry,
-            isHotPress = isHotPress,
-            editing = editingLot,
-            nextLotNumber = "LOT-${lotDateTag(entry.entryDate)}-${lots.size + 1}",
-            viewModel = viewModel,
-            onClose = { showLotForm = false },
-            onSaved = {
-                showLotForm = false
-                toast(R.string.lot_saved)
-            },
-        )
+        if (isHotPress) {
+            LotWizardCard(
+                state = state,
+                entry = entry,
+                editing = editingLot,
+                nextLotNumber = "LOT-${lotDateTag(entry.entryDate)}-${lots.size + 1}",
+                template = lots.lastOrNull { it.clientId != editingLot?.clientId },
+                viewModel = viewModel,
+                onClose = { showLotForm = false },
+                onSaved = {
+                    showLotForm = false
+                    toast(R.string.lot_saved)
+                },
+            )
+        } else {
+            LotFormCard(
+                state = state,
+                entry = entry,
+                isHotPress = isHotPress,
+                editing = editingLot,
+                nextLotNumber = "LOT-${lotDateTag(entry.entryDate)}-${lots.size + 1}",
+                viewModel = viewModel,
+                onClose = { showLotForm = false },
+                onSaved = {
+                    showLotForm = false
+                    toast(R.string.lot_saved)
+                },
+            )
+        }
     }
 
     if (showPullFlow) {
@@ -887,6 +905,303 @@ private fun LotRow(
                     )
                 }
             }
+        }
+    }
+}
+
+/** Hot Press lot entry in 3 small steps: sheets, size, press details. */
+@Composable
+private fun LotWizardCard(
+    state: UiState,
+    entry: ProductionEntry,
+    editing: Lot?,
+    nextLotNumber: String,
+    template: Lot?,
+    viewModel: AppViewModel,
+    onClose: () -> Unit,
+    onSaved: () -> Unit,
+) {
+    val context = LocalContext.current
+    // The previous lot of this shift pre-fills everything that usually repeats.
+    val src: Lot? = editing ?: template
+    var step by remember { mutableIntStateOf(0) }
+    var lotNo by remember(editing?.clientId, template?.clientId) { mutableStateOf(editing?.lotNumber ?: nextLotNumber) }
+    var items by remember(editing?.clientId, template?.clientId) { mutableIntStateOf(editing?.totalQty ?: 12) }
+    var rejected by remember(editing?.clientId, template?.clientId) { mutableIntStateOf(editing?.rejectedQty ?: 0) }
+    var reason by remember(editing?.clientId, template?.clientId) { mutableStateOf(editing?.rejectionReason ?: "") }
+    var lengthFt by remember(editing?.clientId, template?.clientId) {
+        mutableStateOf(editing?.sizeLength?.let { fmtD(it) } ?: src?.sizeLength?.let { fmtD(it) } ?: "")
+    }
+    var widthFt by remember(editing?.clientId, template?.clientId) {
+        mutableStateOf(editing?.sizeWidth?.let { fmtD(it) } ?: src?.sizeWidth?.let { fmtD(it) } ?: "")
+    }
+    var thickness by remember(editing?.clientId, template?.clientId) {
+        mutableStateOf(editing?.thicknessMm?.toString() ?: src?.thicknessMm?.toString() ?: "")
+    }
+    var ply by remember(editing?.clientId, template?.clientId) { mutableStateOf(editing?.ply ?: src?.ply ?: "") }
+    var pressure by remember(editing?.clientId, template?.clientId) { mutableStateOf(editing?.pressure ?: src?.pressure ?: "") }
+    var temperature by remember(editing?.clientId, template?.clientId) { mutableStateOf(editing?.temperature ?: src?.temperature ?: "") }
+    var inTime by remember(editing?.clientId, template?.clientId) { mutableStateOf(editing?.inTime ?: "") }
+    var outTime by remember(editing?.clientId, template?.clientId) { mutableStateOf(editing?.outTime ?: "") }
+    var productName by remember(editing?.clientId, template?.clientId) { mutableStateOf(editing?.productName ?: src?.productName ?: "") }
+    var glueLine by remember(editing?.clientId, template?.clientId) { mutableStateOf(editing?.glueLine ?: src?.glueLine ?: "") }
+    var naValue by remember(editing?.clientId, template?.clientId) { mutableStateOf(editing?.naValue ?: src?.naValue ?: "") }
+    var notesVal by remember(editing?.clientId, template?.clientId) { mutableStateOf(editing?.notes ?: "") }
+    var error by remember { mutableStateOf<String?>(null) }
+    val good = (items - rejected).coerceAtLeast(0)
+    val productCatalog = state.productCatalog()
+
+    // Thickness choices depend on what is being pressed: doors are 30-40 mm.
+    val category = state.products
+        .firstOrNull { it.name.equals(productName.trim(), ignoreCase = true) }?.category ?: ""
+    val thicknessOptions = if (category.contains("door", ignoreCase = true)) {
+        listOf("30", "32", "34", "36", "38", "40")
+    } else {
+        listOf("6", "9", "12", "16", "19")
+    }
+    val sizeOptions = listOf("8x4", "7x4", "6x4", "5x4", "8x3", "7x3", "6x3", "5x3")
+    val plyOptions = listOf("3", "5", "7", "9")
+
+    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(Modifier.fillMaxSize()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        stringResource(if (editing == null) R.string.add_lot else R.string.edit_lot),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        stringResource(R.string.step_of, step + 1, 3),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                TextButton(onClick = onClose, modifier = Modifier.height(48.dp)) {
+                    Text(stringResource(R.string.cancel), fontWeight = FontWeight.SemiBold)
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                repeat(3) { i ->
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .height(6.dp)
+                            .clip(CircleShape)
+                            .background(if (i <= step) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
+                    )
+                }
+            }
+            Column(
+                Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                if (step == 0) {
+                    ProductField(stringResource(R.string.product_name), productName, { productName = it }, productCatalog, Modifier.fillMaxWidth())
+                    BigNumberField(stringResource(R.string.items_in_lot), items, onChange = { items = it })
+                    BigNumberField(stringResource(R.string.rejected_qty), rejected, onChange = { rejected = it })
+                    Text(
+                        "${stringResource(R.string.good_output)}: $good",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    OutlinedTextField(
+                        value = reason,
+                        onValueChange = { reason = it },
+                        label = { Text(stringResource(R.string.rejection_reason_optional)) },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.medium,
+                        minLines = 1,
+                    )
+                }
+                if (step == 1) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            stringResource(R.string.size_ft),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        WizardChips(
+                            options = sizeOptions,
+                            isSelected = { opt ->
+                                val (a, b) = opt.split("x")
+                                lengthFt == a && widthFt == b
+                            },
+                            onSelect = { opt ->
+                                val (a, b) = opt.split("x")
+                                lengthFt = a
+                                widthFt = b
+                            },
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            HpField(stringResource(R.string.length_ft), lengthFt, { lengthFt = it }, Modifier.weight(1f), number = true)
+                            HpField(stringResource(R.string.width_ft), widthFt, { widthFt = it }, Modifier.weight(1f), number = true)
+                        }
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            stringResource(R.string.thickness_mm),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        WizardChips(options = thicknessOptions, selected = thickness, onSelect = { thickness = it })
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            HpField(stringResource(R.string.thickness_mm), thickness, { thickness = it }, Modifier.weight(1f), number = true)
+                            HpField(stringResource(R.string.ply_label), ply, { ply = it }, Modifier.weight(1f), number = true)
+                        }
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            stringResource(R.string.ply_label),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        WizardChips(options = plyOptions, selected = ply, onSelect = { ply = it })
+                    }
+                    val sqftPreview = lengthFt.toDoubleOrNull()?.let { l ->
+                        widthFt.toDoubleOrNull()?.let { w -> l * w * items }
+                    }
+                    if (sqftPreview != null && sqftPreview > 0) {
+                        Text(
+                            "${stringResource(R.string.sqft_label)}: ${fmtD(sqftPreview)}",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
+                if (step == 2) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        HpField(stringResource(R.string.pressure), pressure, { pressure = it }, Modifier.weight(1f), number = true)
+                        HpField(stringResource(R.string.temperature), temperature, { temperature = it }, Modifier.weight(1f), number = true)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        HpField(stringResource(R.string.in_time), inTime, { inTime = it }, Modifier.weight(1f))
+                        TextButton(onClick = { inTime = nowHm() }, modifier = Modifier.height(56.dp)) { Text(stringResource(R.string.now_btn)) }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        HpField(stringResource(R.string.out_time), outTime, { outTime = it }, Modifier.weight(1f))
+                        TextButton(onClick = { outTime = nowHm() }, modifier = Modifier.height(56.dp)) { Text(stringResource(R.string.now_btn)) }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        HpField(stringResource(R.string.glue_line), glueLine, { glueLine = it }, Modifier.weight(1f))
+                        HpField(stringResource(R.string.na_field), naValue, { naValue = it }, Modifier.weight(1f))
+                    }
+                    OutlinedTextField(
+                        value = lotNo,
+                        onValueChange = { lotNo = it },
+                        label = { Text(stringResource(R.string.lot_number)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.medium,
+                    )
+                    OutlinedTextField(
+                        value = notesVal,
+                        onValueChange = { notesVal = it },
+                        label = { Text(stringResource(R.string.lot_notes_hint)) },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.medium,
+                        minLines = 1,
+                    )
+                }
+                error?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).navigationBarsPadding(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (step > 0) {
+                    TextButton(
+                        onClick = { step -= 1; error = null },
+                        modifier = Modifier.height(56.dp),
+                    ) {
+                        Text(stringResource(R.string.back), fontWeight = FontWeight.SemiBold)
+                    }
+                }
+                BigButton(
+                    text = stringResource(if (step < 2) R.string.next else R.string.save_entry),
+                    onClick = {
+                        if (step == 0 && items < 1) {
+                            error = context.getString(R.string.err_lot_items)
+                            return@BigButton
+                        }
+                        if (step < 2) {
+                            step += 1
+                            error = null
+                        } else {
+                            val rej = rejected.coerceIn(0, items)
+                            val len = lengthFt.toDoubleOrNull()
+                            val wid = widthFt.toDoubleOrNull()
+                            val thick = thickness.toIntOrNull()
+                            if (editing == null) {
+                                viewModel.addLot(
+                                    entry.clientId, lotNo, items, rej, reason,
+                                    len, wid, thick, ply, pressure, temperature,
+                                    inTime, outTime, productName,
+                                    notes = notesVal.trim().takeIf { it.isNotEmpty() },
+                                ) { err ->
+                                    if (err == null) onSaved() else error = err
+                                }
+                            } else {
+                                viewModel.updateLot(
+                                    editing.clientId, lotNo, items, rej, reason,
+                                    len, wid, thick, ply, pressure, temperature,
+                                    inTime, outTime, productName,
+                                    notes = notesVal.trim().takeIf { it.isNotEmpty() },
+                                ) { err ->
+                                    if (err == null) onSaved() else error = err
+                                }
+                            }
+                        }
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+/** Horizontally scrolling chip row for common values: no keyboard needed. */
+@Composable
+private fun WizardChips(
+    options: List<String>,
+    selected: String? = null,
+    isSelected: ((String) -> Boolean)? = null,
+    onSelect: (String) -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        options.forEach { v ->
+            val active = isSelected?.invoke(v) ?: selected == v
+            FilterChip(
+                selected = active,
+                onClick = { onSelect(v) },
+                label = { Text(v, fontWeight = FontWeight.SemiBold) },
+                modifier = Modifier.height(44.dp),
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = MaterialTheme.colorScheme.primary,
+                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                ),
+            )
         }
     }
 }
