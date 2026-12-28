@@ -50,6 +50,7 @@ import app.rork.s243685zipvgq3o24cize.data.last7Days
 import app.rork.s243685zipvgq3o24cize.data.statsByDepartment
 import app.rork.s243685zipvgq3o24cize.data.statsForRange
 import app.rork.s243685zipvgq3o24cize.ui.UiState
+import app.rork.s243685zipvgq3o24cize.ui.components.BigButton
 import app.rork.s243685zipvgq3o24cize.ui.components.EfficiencyBar
 import app.rork.s243685zipvgq3o24cize.ui.components.SectionTitle
 import app.rork.s243685zipvgq3o24cize.ui.components.StatCard
@@ -68,7 +69,8 @@ internal fun displayRange(from: LocalDate, to: LocalDate): String =
     else "${displayDate(from.format(DateTimeFormatter.ISO_LOCAL_DATE))} – ${displayDate(to.format(DateTimeFormatter.ISO_LOCAL_DATE))}"
 
 @Composable
-internal fun DashboardTab(state: UiState) {
+internal fun DashboardTab(state: UiState, viewModel: app.rork.s243685zipvgq3o24cize.ui.AppViewModel) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     var period by rememberSaveable { mutableStateOf("today") } // today | week | month
     var pickedDept by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedDate by rememberSaveable { mutableStateOf(LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE)) }
@@ -159,6 +161,44 @@ internal fun DashboardTab(state: UiState) {
             }
         }
         item { StatsGrid(stats) }
+        if (period == "today") {
+            item {
+                Card(shape = MaterialTheme.shapes.large) {
+                    Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            stringResource(R.string.daily_summary),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            stringResource(R.string.daily_summary_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        BigButton(
+                            text = stringResource(R.string.share_whatsapp),
+                            onClick = {
+                                val text = viewModel.dailySummaryText(fromIso)
+                                if (text.isEmpty()) {
+                                    android.widget.Toast.makeText(
+                                        context,
+                                        context.getString(R.string.no_data_day),
+                                        android.widget.Toast.LENGTH_SHORT,
+                                    ).show()
+                                } else {
+                                    val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(android.content.Intent.EXTRA_TEXT, text)
+                                    }
+                                    context.startActivity(android.content.Intent.createChooser(send, null))
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+            }
+        }
         if (effectiveDept == null) {
             item { SectionTitle(stringResource(R.string.department_breakdown)) }
             if (!hasData) {

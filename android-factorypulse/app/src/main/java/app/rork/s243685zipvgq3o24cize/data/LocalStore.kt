@@ -43,6 +43,8 @@ data class LocalData(
     val pendingCategoryDeletes: List<String> = emptyList(),
     val team: List<Profile> = emptyList(),
     val language: String = "en",
+    /** When the last server sync round-trip succeeded on this phone. */
+    val lastSyncAt: String? = null,
     val demoSeeded: Boolean = false,
 )
 

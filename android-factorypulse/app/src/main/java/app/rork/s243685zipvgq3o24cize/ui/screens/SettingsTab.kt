@@ -112,6 +112,36 @@ internal fun SettingsTab(state: UiState, viewModel: AppViewModel, onLanguageChan
             }
         }
 
+        Card(shape = MaterialTheme.shapes.large) {
+            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    stringResource(R.string.data_status_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+                val syncedText = state.lastSyncAt?.let { raw ->
+                    runCatching { java.time.LocalDateTime.parse(raw) }.getOrNull()?.let { t ->
+                        t.format(java.time.format.DateTimeFormatter.ofPattern("d MMM, h:mm a"))
+                    } ?: raw
+                }
+                Text(
+                    if (syncedText != null) stringResource(R.string.last_synced_at, syncedText)
+                    else stringResource(R.string.not_synced_yet),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (syncedText != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error,
+                    fontWeight = if (syncedText != null) FontWeight.Normal else FontWeight.SemiBold,
+                )
+                if (state.pendingSyncCount > 0) {
+                    Text(
+                        stringResource(R.string.waiting_to_sync, state.pendingSyncCount),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.tertiary,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+        }
+
         if (state.isManager) {
             Card(shape = MaterialTheme.shapes.large) {
                 Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

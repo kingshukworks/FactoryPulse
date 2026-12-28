@@ -291,4 +291,11 @@
     <string name="err_category_duplicate">यह श्रेणी पहले से मौजूद है</string>
     <string name="report_preview">रिपोर्ट प्रीव्यू</string>
     <string name="report_empty">इस चयन के लिए कुछ रिपोर्ट करने को नहीं है।</string>
+    <string name="daily_summary">दैनिक सारांश</string>
+    <string name="daily_summary_hint">इस दिन का टेक्स्ट सारांश, WhatsApp पर भेजने के लिए तैयार।</string>
+    <string name="share_whatsapp">WhatsApp पर भेजें</string>
+    <string name="data_status_title">डेटा की स्थिति</string>
+    <string name="last_synced_at">अंतिम सिंक: %1$s</string>
+    <string name="not_synced_yet">अभी तक सिंक नहीं हुआ — इंटरनेट के साथ ऐप एक बार खोलें।</string>
+    <string name="waiting_to_sync">%1$d आइटम सिंक होने के लिए बाकी हैं। ऐप ऑनलाइन रखें।</string>
 </resources>

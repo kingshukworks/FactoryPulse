@@ -291,4 +291,11 @@
     <string name="err_category_duplicate">এই বিভাগটি আগেই আছে</string>
     <string name="report_preview">রিপোর্ট প্রিভিউ</string>
     <string name="report_empty">এই নির্বাচনের জন্য কিছু রিপোর্ট করার নেই।</string>
+    <string name="daily_summary">দৈনিক সারসংক্ষেপ</string>
+    <string name="daily_summary_hint">এই দিনের টেক্সট সারসংক্ষেপ, WhatsApp-এ পাঠানোর জন্য তৈরি।</string>
+    <string name="share_whatsapp">WhatsApp-এ পাঠান</string>
+    <string name="data_status_title">ডেটার অবস্থা</string>
+    <string name="last_synced_at">শেষ সিঙ্ক: %1$s</string>
+    <string name="not_synced_yet">এখনও সিঙ্ক হয়নি — ইন্টারনেট সহ অ্যাপটি একবার খুলুন।</string>
+    <string name="waiting_to_sync">%1$dটি আইটেম সিঙ্ক হওয়ার অপেক্ষায়। অ্যাপ অনলাইন রাখুন।</string>
 </resources>

@@ -318,7 +318,9 @@ class Repository(private val store: LocalStore, private val api: SupabaseApi) {
     private suspend fun <T> withAuth(block: suspend (String) -> T): T {
         val session = data.session ?: throw ApiError("Not signed in")
         try {
-            return block(session.accessToken)
+            val result = block(session.accessToken)
+            set(data.copy(lastSyncAt = java.time.LocalDateTime.now().toString()))
+            return result
         } catch (e: ApiError) {
             val msg = e.message ?: ""
             val expired = msg.contains("JWT", ignoreCase = true) || msg.contains("401") ||
@@ -338,7 +340,9 @@ class Repository(private val store: LocalStore, private val api: SupabaseApi) {
                     )
                 )
             )
-            return block(newToken)
+            val result = block(newToken)
+            set(data.copy(lastSyncAt = java.time.LocalDateTime.now().toString()))
+            return result
         }
     }
 

@@ -59,8 +59,13 @@ data class UiState(
     val pendingDispatchIds: Set<String> = emptySet(),
     val pendingProductIds: Set<String> = emptySet(),
     val pendingCategoryIds: Set<String> = emptySet(),
+    val lastSyncAt: String? = null,
     val language: String = "en",
 ) {
+    /** How many local changes are still waiting to reach the server. */
+    val pendingSyncCount: Int
+        get() = pendingIds.size + pendingLotIds.size + pendingItemIds.size +
+            pendingBatchIds.size + pendingDispatchIds.size + pendingProductIds.size + pendingCategoryIds.size
     val hasDemoData: Boolean get() = entries.any { it.isDemo } || departments.any { it.isDemo }
     val isOwner: Boolean get() = profile?.isOwner == true
     val isManager: Boolean get() = profile?.isManager == true
@@ -320,6 +325,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 pendingDispatchIds = d.pendingDispatches.map { d -> d.clientId }.toSet(),
                 pendingProductIds = d.pendingProducts.map { p -> p.clientId }.toSet(),
                 pendingCategoryIds = d.pendingCategories.map { c -> c.clientId }.toSet(),
+                lastSyncAt = d.lastSyncAt,
                 language = d.language,
             )
         }
@@ -1219,5 +1225,55 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun signOut() {
         repo.signOut()
         publish()
+    }
+
+    /** One-tap WhatsApp-ready text summary of a day's numbers; empty when nothing happened. */
+    fun dailySummaryText(dateIso: String): String {
+        val s = _state.value
+        val deptNames = s.departments.associate { it.id to it.name }
+        val dayEntries = s.entries.filter { it.entryDate == dateIso }
+        if (dayEntries.isEmpty()) return ""
+        val dayIds = dayEntries.mapNotNull { it.id }.toSet()
+        val sb = StringBuilder()
+        val dateLabel = runCatching {
+            java.time.LocalDate.parse(dateIso).format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy"))
+        }.getOrDefault(dateIso)
+        sb.append("*").append(s.factory?.name ?: "FactoryPulse").append(" · ").append(dateLabel).append("*\n")
+
+        val hotPress = dayEntries.filter { s.isHotPressEntry(it) }
+        if (hotPress.isNotEmpty()) {
+            val lots = s.lots.filter { it.entryId in dayIds }
+            sb.append("\n*Hot Press*\n")
+            sb.append("Lots: ").append(lots.size).append("\n")
+            sb.append("Production: ").append(lots.sumOf { it.totalQty }).append(" pcs\n")
+            sb.append("Rejected: ").append(lots.sumOf { it.rejectedQty }).append(" pcs\n")
+            val sqft = lots.sumOf { it.sqft ?: 0.0 }
+            if (sqft > 0) sb.append("Sqft: ").append(fmtD(sqft)).append("\n")
+        }
+
+        val finishing = dayEntries.filter { s.departmentFor(it)?.isFinishing == true }
+        val batches = finishing.flatMap { s.batchesFor(it) }
+        if (batches.isNotEmpty()) {
+            sb.append("\n*Finishing*\n")
+            sb.append("Pulled: ").append(batches.sumOf { it.qtyPulled }).append(" · Ready: ").append(batches.sumOf { it.readyDispatch ?: 0 }).append("\n")
+            sb.append("Pending: ").append(batches.sumOf { it.pendingProcess ?: 0 }).append(" · Repairing (B): ").append(batches.sumOf { it.repairingB ?: 0 }).append("\n")
+        }
+
+        val standard = dayEntries.filter { !s.isHotPressEntry(it) && s.departmentFor(it)?.isFinishing != true }
+        if (standard.isNotEmpty()) {
+            sb.append("\n*Shifts*\n")
+            standard.forEach { e ->
+                sb.append(deptNames[e.departmentId] ?: "").append(": ").append(e.producedQty).append("/").append(e.targetQty).append("\n")
+            }
+        }
+
+        val dispatches = s.dispatches.filter { it.entryId in dayIds }
+        if (dispatches.isNotEmpty()) {
+            sb.append("\n*Dispatch*\n")
+            sb.append("Qty: ").append(dispatches.sumOf { it.qty }).append(" pcs\n")
+        }
+
+        sb.append("\n— FactoryPulse")
+        return sb.toString()
     }
 }

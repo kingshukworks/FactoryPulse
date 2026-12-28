@@ -291,4 +291,11 @@
     <string name="err_category_duplicate">This category already exists</string>
     <string name="report_preview">Report preview</string>
     <string name="report_empty">Nothing to report for this selection.</string>
+    <string name="daily_summary">Daily summary</string>
+    <string name="daily_summary_hint">Text summary of this day, ready to paste into WhatsApp.</string>
+    <string name="share_whatsapp">Share on WhatsApp</string>
+    <string name="data_status_title">Data status</string>
+    <string name="last_synced_at">Last synced: %1$s</string>
+    <string name="not_synced_yet">Not synced yet — open the app with internet once.</string>
+    <string name="waiting_to_sync">%1$d item(s) still waiting to sync. Keep the app online.</string>
 </resources>
