@@ -64,6 +64,7 @@ fun InventoryTab(state: UiState, viewModel: AppViewModel) {
     val processing = remember(state.batches) { state.processingStock() }
     val dispatched = remember(state.dispatches) { state.dispatchedStock() }
     var showDatePicker by remember { mutableStateOf(false) }
+    var showPreview by remember { mutableStateOf(false) }
     var reportDate by remember { mutableStateOf<String?>(null) }
 
     if (showDatePicker) {
@@ -84,6 +85,24 @@ fun InventoryTab(state: UiState, viewModel: AppViewModel) {
             },
         ) {
             DatePicker(state = pickerState)
+        }
+    }
+
+    if (showPreview) {
+        val d = reportDate
+        if (d == null) {
+            showPreview = false
+        } else {
+            ReportPreviewScreen(
+                title = state.factory?.name ?: "FactoryPulse",
+                subtitle = "Inventory as of $d",
+                blocks = remember(d) { viewModel.inventoryPreviewBlocks(d) },
+                onShare = {
+                    val uri = viewModel.shareInventoryPdf(d)
+                    if (uri != null) shareFile(context, uri)
+                },
+                onClose = { showPreview = false },
+            )
         }
     }
 
@@ -129,12 +148,7 @@ fun InventoryTab(state: UiState, viewModel: AppViewModel) {
                         text = stringResource(R.string.generate_report),
                         onClick = {
                             val d = reportDate
-                            if (d == null) {
-                                showDatePicker = true
-                            } else {
-                                val uri = viewModel.shareInventoryPdf(d)
-                                if (uri != null) shareFile(context, uri)
-                            }
+                            if (d == null) showDatePicker = true else showPreview = true
                         },
                         modifier = Modifier.fillMaxWidth(),
                     )

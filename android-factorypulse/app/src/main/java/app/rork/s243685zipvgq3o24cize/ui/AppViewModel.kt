@@ -1121,81 +1121,99 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return blocks
     }
 
-    /** Dated inventory report: ready / dispatched / processing as of a calendar date. */
+    /** Dated inventory report: dispatched / processing as of a calendar date. */
     fun shareInventoryPdf(asOf: String): Uri? = try {
-        val blocks = mutableListOf<PdfExporter.Block>()
-        val sent = _state.value.dispatchedStock(asOf)
-        if (sent.isNotEmpty()) {
-            blocks.add(PdfExporter.Block.Heading("DISPATCHED (UP TO $asOf)"))
-            blocks.add(
-                PdfExporter.Block.Table(
-                    headers = listOf("Product", "Thk", "Size", "Dispatched"),
-                    widths = floatArrayOf(190f, 60f, 110f, 90f),
-                    rows = sent.map { i ->
-                        listOf(
-                            i.productName,
-                            i.thicknessMm?.toString() ?: "",
-                            if (i.sizeLength != null && i.sizeWidth != null) "${fmtD(i.sizeLength)}x${fmtD(i.sizeWidth)}" else "",
-                            i.qty.toString(),
-                        )
-                    },
-                )
-            )
-            val dateById = _state.value.entries.associate { it.id to it.entryDate }
-            val detail = _state.value.dispatchesAsOf(asOf).sortedWith(
-                compareBy<Dispatch> { dateById[it.entryId] ?: "" }.thenBy { it.createdAt ?: "" }
-            )
-            if (detail.isNotEmpty()) {
-                blocks.add(PdfExporter.Block.Heading("DISPATCH DETAILS (UP TO $asOf)"))
-                blocks.add(
-                    PdfExporter.Block.Table(
-                        headers = listOf("Date", "Lot No", "Product", "Thk", "Size", "Qty", "Consignee", "Vehicle No"),
-                        widths = floatArrayOf(62f, 52f, 78f, 32f, 56f, 36f, 108f, 70f),
-                        rows = detail.map { d ->
-                            listOf(
-                                dateById[d.entryId] ?: "",
-                                d.lotNo,
-                                d.productName,
-                                d.thicknessMm?.toString() ?: "",
-                                if (d.sizeLength != null && d.sizeWidth != null) "${fmtD(d.sizeLength)}x${fmtD(d.sizeWidth)}" else "",
-                                d.qty.toString(),
-                                d.consignee ?: "",
-                                d.vehicleNo ?: "",
-                            )
-                        },
-                    )
-                )
-            }
-        }
-        val processing = _state.value.processingStock(asOf)
-        if (sent.isEmpty() && processing.isEmpty()) {
-            blocks.add(PdfExporter.Block.Heading("Nothing to report for this date."))
-        }
-        if (processing.isNotEmpty()) {
-            blocks.add(PdfExporter.Block.Heading("WAITING FOR PROCESSING (AS OF $asOf)"))
-            blocks.add(
-                PdfExporter.Block.Table(
-                    headers = listOf("Product", "Thk", "Size", "Pending"),
-                    widths = floatArrayOf(190f, 60f, 110f, 90f),
-                    rows = processing.map { i ->
-                        listOf(
-                            i.productName,
-                            i.thicknessMm?.toString() ?: "",
-                            if (i.sizeLength != null && i.sizeWidth != null) "${fmtD(i.sizeLength)}x${fmtD(i.sizeWidth)}" else "",
-                            i.pending.toString(),
-                        )
-                    },
-                )
-            )
-        }
         PdfExporter.writeToCache(
             context = getApplication(),
             title = repo.data.factory?.name ?: "FactoryPulse",
             subtitle = "Inventory as of $asOf",
-            blocks = blocks,
+            blocks = inventoryBlocks(asOf),
         )
     } catch (_: Exception) {
         null
+    }
+
+    /** Blocks for the on-screen preview of the dated inventory report. */
+    fun inventoryPreviewBlocks(asOf: String): List<PdfExporter.Block> = try {
+        inventoryBlocks(asOf)
+    } catch (_: Exception) {
+        emptyList()
+    }
+
+    /** On-screen preview blocks for the period report. */
+    fun reportPreviewBlocks(entries: List<ProductionEntry>): List<PdfExporter.Block> = try {
+        reportBlocks(entries)
+    } catch (_: Exception) {
+        emptyList()
+    }
+
+    private fun inventoryBlocks(asOf: String): List<PdfExporter.Block> {
+    val blocks = mutableListOf<PdfExporter.Block>()
+    val sent = _state.value.dispatchedStock(asOf)
+    if (sent.isNotEmpty()) {
+        blocks.add(PdfExporter.Block.Heading("DISPATCHED (UP TO $asOf)"))
+        blocks.add(
+            PdfExporter.Block.Table(
+                headers = listOf("Product", "Thk", "Size", "Dispatched"),
+                widths = floatArrayOf(190f, 60f, 110f, 90f),
+                rows = sent.map { i ->
+                    listOf(
+                        i.productName,
+                        i.thicknessMm?.toString() ?: "",
+                        if (i.sizeLength != null && i.sizeWidth != null) "${fmtD(i.sizeLength)}x${fmtD(i.sizeWidth)}" else "",
+                        i.qty.toString(),
+                    )
+                },
+            )
+        )
+        val dateById = _state.value.entries.associate { it.id to it.entryDate }
+        val detail = _state.value.dispatchesAsOf(asOf).sortedWith(
+            compareBy<Dispatch> { dateById[it.entryId] ?: "" }.thenBy { it.createdAt ?: "" }
+        )
+        if (detail.isNotEmpty()) {
+            blocks.add(PdfExporter.Block.Heading("DISPATCH DETAILS (UP TO $asOf)"))
+            blocks.add(
+                PdfExporter.Block.Table(
+                    headers = listOf("Date", "Lot No", "Product", "Thk", "Size", "Qty", "Consignee", "Vehicle No"),
+                    widths = floatArrayOf(62f, 52f, 78f, 32f, 56f, 36f, 108f, 70f),
+                    rows = detail.map { d ->
+                        listOf(
+                            dateById[d.entryId] ?: "",
+                            d.lotNo,
+                            d.productName,
+                            d.thicknessMm?.toString() ?: "",
+                            if (d.sizeLength != null && d.sizeWidth != null) "${fmtD(d.sizeLength)}x${fmtD(d.sizeWidth)}" else "",
+                            d.qty.toString(),
+                            d.consignee ?: "",
+                            d.vehicleNo ?: "",
+                        )
+                    },
+                )
+            )
+        }
+    }
+    val processing = _state.value.processingStock(asOf)
+    if (sent.isEmpty() && processing.isEmpty()) {
+        blocks.add(PdfExporter.Block.Heading("Nothing to report for this date."))
+    }
+    if (processing.isNotEmpty()) {
+        blocks.add(PdfExporter.Block.Heading("WAITING FOR PROCESSING (AS OF $asOf)"))
+        blocks.add(
+            PdfExporter.Block.Table(
+                headers = listOf("Product", "Thk", "Size", "Pending"),
+                widths = floatArrayOf(190f, 60f, 110f, 90f),
+                rows = processing.map { i ->
+                    listOf(
+                        i.productName,
+                        i.thicknessMm?.toString() ?: "",
+                        if (i.sizeLength != null && i.sizeWidth != null) "${fmtD(i.sizeLength)}x${fmtD(i.sizeWidth)}" else "",
+                        i.pending.toString(),
+                    )
+                },
+            )
+        )
+    }
+        return blocks
     }
 
     fun signOut() {

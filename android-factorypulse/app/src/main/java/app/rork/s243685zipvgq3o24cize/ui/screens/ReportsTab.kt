@@ -73,6 +73,7 @@ internal fun ReportsTab(state: UiState, viewModel: AppViewModel, onOpenEntry: (S
     var customTo by rememberSaveable { mutableStateOf<String?>(null) }
     var showRangePicker by remember { mutableStateOf(false) }
     var showShareDialog by remember { mutableStateOf(false) }
+    var showPdfPreview by remember { mutableStateOf(false) }
 
     val today = LocalDate.now()
     fun parseOrNull(raw: String?): LocalDate? = raw?.let { r -> runCatching { LocalDate.parse(r) }.getOrNull() }
@@ -251,10 +252,22 @@ internal fun ReportsTab(state: UiState, viewModel: AppViewModel, onOpenEntry: (S
             },
             onSharePdf = {
                 showShareDialog = false
+                showPdfPreview = true
+            },
+        )
+    }
+
+    if (showPdfPreview) {
+        ReportPreviewScreen(
+            title = state.factory?.name ?: "FactoryPulse",
+            subtitle = "$deptLabel · $rangeLabel",
+            blocks = remember(showPdfPreview) { viewModel.reportPreviewBlocks(filtered) },
+            onShare = {
                 val uri = viewModel.sharePdf(filtered, "$deptLabel · $rangeLabel")
                 if (uri != null) shareFile(context, uri, "application/pdf")
                 else Toast.makeText(context, context.getString(R.string.share_failed), Toast.LENGTH_SHORT).show()
             },
+            onClose = { showPdfPreview = false },
         )
     }
 }

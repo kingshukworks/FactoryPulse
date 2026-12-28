@@ -289,4 +289,6 @@
     <string name="edit_category">Edit category</string>
     <string name="err_category_in_use">Products still use this category. Move them first.</string>
     <string name="err_category_duplicate">This category already exists</string>
+    <string name="report_preview">Report preview</string>
+    <string name="report_empty">Nothing to report for this selection.</string>
 </resources>

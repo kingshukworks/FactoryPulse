@@ -289,4 +289,6 @@
     <string name="edit_category">বিভাগ সম্পাদনা করুন</string>
     <string name="err_category_in_use">এই বিভাগে পণ্য আছে। আগে সেগুলি সরান।</string>
     <string name="err_category_duplicate">এই বিভাগটি আগেই আছে</string>
+    <string name="report_preview">রিপোর্ট প্রিভিউ</string>
+    <string name="report_empty">এই নির্বাচনের জন্য কিছু রিপোর্ট করার নেই।</string>
 </resources>
